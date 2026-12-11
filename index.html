@@ -64,6 +64,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
 .touch-group.action{grid-template-columns:repeat(2,58px)}
 #touchControls button{width:58px;height:58px;padding:0;border-radius:50%;font-size:20px;font-weight:900;background:rgba(15,23,42,.82);touch-action:none;user-select:none;-webkit-user-select:none}
 #touchControls button:active,#touchControls button.pressed{transform:scale(.94);border-color:#38bdf8;background:#2563eb}
+#flightModeBox{display:none}
 #msg{font-size:13px;color:#fbbf24;min-height:18px;margin-top:12px;text-align:center}
 #resume{display:none;background:linear-gradient(135deg,#334155,#1e293b);border-color:#64748b}
 @media(max-width:720px){
@@ -110,6 +111,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   <button id="btnMenu">Menu</button>
   <button id="btnTime">Time: Day</button>
   <button id="btnWeather">Weather: Clear</button>
+  <button id="btnLights" style="display:none">Landing lights: Off</button>
   <button id="btnProp">Drop OBJ prop</button>
   <span class="keys" id="keysHelp">Drive: WASD / arrows · Space handbrake · C camera · R reset · T time · Y weather · Esc menu</span>
 </div>
@@ -125,6 +127,10 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     <button data-key="ArrowUp" aria-label="Accelerate or climb">&#9650;</button>
     <button data-key="ArrowDown" aria-label="Reverse or descend">&#9660;</button>
     <button data-key="KeyE" aria-label="Enter or exit vehicle">E</button>
+    <button data-key="KeyF" aria-label="Cycle flaps">F</button>
+    <button data-key="KeyG" aria-label="Toggle landing gear">G</button>
+    <button data-key="KeyB" aria-label="Toggle spoilers">B</button>
+    <button data-key="KeyL" aria-label="Toggle landing lights">L</button>
   </div>
 </div>
 
@@ -199,7 +205,16 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         <button data-v="objtrain">OBJ train</button>
         <button data-v="obj">OBJ model</button>
       </div>
-      <p class="dim small" id="planeNote">Saab 340: W/S throttle, Up/Down pitch, A/D ailerons, Q/E rudder, F flaps, G landing gear, B spoilers. Sikorsky UH-60M: W/S climb, Up/Down movement, A/D turn. Boat: sails the river and ponds. C cycles cameras.</p>
+      <p class="dim small" id="planeNote">Saab 340: W/S throttle, Up/Down pitch, A/D ailerons, Q/E rudder, F flaps, G landing gear, B spoilers, L landing lights. Sikorsky UH-60M: W/S climb, Up/Down movement, A/D turn. Boat: sails the river and ponds. C cycles cameras.</p>
+      <div class="setting-card" id="flightModeBox" style="margin-top:12px">
+        <h3>Starting flight mode</h3>
+        <div class="opts three" data-group data-key="flightMode">
+          <button data-v="ground" class="on">Ground</button>
+          <button data-v="approach">Approach</button>
+          <button data-v="airborne">Airborne</button>
+        </div>
+        <p class="dim small">Approach starts on final at 45 m with gear down and flaps set. Airborne starts at 180 m with gear up.</p>
+      </div>
       <div class="model-preview">
         <h3>Local model library</h3>
         <div class="opts four" id="modelChoices">
@@ -491,7 +506,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   rain.gravity = new V3(0, -6, 0);
 
   // ---------- game state ----------
-  const game = { mode: 'open', world: 'toronto', carChoice: 'car', carSource: null, flip: false, cam: 'chase', running: false, paused: false };
+  const game = { mode: 'open', world: 'toronto', carChoice: 'car', carSource: null, flip: false, cam: 'chase', flightMode: 'ground', running: false, paused: false };
   const OBJ_PRESETS = {
     realcar: {
       url: 'assets/models/suv.obj',
@@ -586,7 +601,13 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   const held = {};
   const KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight']);
   const car = { x: 0, z: 0, h: 0, v: 0, steer: 0, lat: 0 };
-  const plane = { y: 0, vy: 0, pitch: 0, roll: 0, flaps: 0, gear: true, spoil: false, grounded: false };
+  const ALTITUDE_CALLOUTS = [2500, 1000, 500, 400, 300, 200, 100, 50, 40, 30, 20, 10];
+  const plane = {
+    y: 0, vy: 0, pitch: 0, roll: 0, flaps: 0, gear: true, spoil: false, grounded: false,
+    phase: 'ground', lights: false, lastAltitudeFt: 0, heardCallouts: new Set(), sinkAlerted: false
+  };
+  let flightAudioEl = null, flightAudioBusy = false;
+  const flightAudioQueue = [];
   const player = { mode: 'vehicle', x: 0, z: 0, h: 0, speed: 0, bob: 0 };
   const crash = { damage: 0, cooldown: 0, shake: 0, flash: 0 };
   let CAR_R = 1.7, vehKind = 'car';
@@ -597,7 +618,8 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   // ---------- world state ----------
   let world = null, colliders = [], arena = null, groundTex = null, props = [], signals = [];
   let ponds = [], parkSpots = [], helipads = [], ai = [], traffic = [], trains = [], pedestrians = [];
-  let gearMeshes = [], rotor = null, worldHalf = 700;
+  let gearMeshes = [], rotor = null, landingLightMeshes = [], landingLights = [], papiLights = [];
+  let papiStatus = '', worldHalf = 700;
   let worldSpawn = [-96, 0];
   const carRoot = new BABYLON.TransformNode('carRoot', scene);
   const walkRoot = new BABYLON.TransformNode('walkRoot', scene);
@@ -612,6 +634,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     world = new BABYLON.TransformNode('world', scene);
     colliders = []; arena = null; props = []; signals = []; casters = [];
     ponds = []; parkSpots = []; helipads = [];
+    papiLights = []; papiStatus = '';
     if (groundTex) { groundTex.dispose(); groundTex = null; }
   }
   function refreshCasters() {
@@ -768,6 +791,124 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
       }
     }
     return v;
+  }
+
+  function clearLandingLights() {
+    landingLightMeshes.forEach(mesh => mesh.dispose(false, false));
+    landingLights.forEach(light => light.dispose());
+    landingLightMeshes = [];
+    landingLights = [];
+  }
+
+  function buildLandingLights() {
+    clearLandingLights();
+    const lightMat = emissiveMat('#fff7d6');
+    for (const x of [-0.72, 0.72]) {
+      const lens = BABYLON.MeshBuilder.CreateSphere('landingLightLens', { diameter: 0.24 }, scene);
+      lens.position.set(x, 1.1, 4.7);
+      lens.material = lightMat;
+      lens.parent = carRoot;
+      lens.setEnabled(false);
+      landingLightMeshes.push(lens);
+      const light = new BABYLON.SpotLight('landingLight', new V3(x, 1.1, 4.7), new V3(0, -0.12, 1), Math.PI / 7, 2, scene);
+      light.parent = carRoot;
+      light.diffuse = new BABYLON.Color3(1, 0.94, 0.72);
+      light.range = 180;
+      light.intensity = 0;
+      light.setEnabled(false);
+      landingLights.push(light);
+    }
+  }
+
+  function initFlightAudio() {
+    if (flightAudioEl) return;
+    flightAudioEl = document.createElement('audio');
+    flightAudioEl.preload = 'auto';
+    flightAudioEl.volume = 0.72;
+    flightAudioEl.addEventListener('ended', () => {
+      flightAudioBusy = false;
+      playNextFlightAudio();
+    });
+    flightAudioEl.addEventListener('error', () => {
+      flightAudioBusy = false;
+      hudStatus('Flight audio unavailable: ' + (flightAudioEl.error ? flightAudioEl.error.message : 'audio load failed'));
+      playNextFlightAudio();
+    });
+  }
+
+  function playNextFlightAudio() {
+    if (flightAudioBusy || !flightAudioQueue.length) return;
+    initFlightAudio();
+    flightAudioBusy = true;
+    flightAudioEl.src = flightAudioQueue.shift();
+    const playRequest = flightAudioEl.play();
+    if (playRequest) {
+      playRequest.catch(error => {
+        flightAudioBusy = false;
+        hudStatus('Flight audio blocked: ' + error.message);
+        playNextFlightAudio();
+      });
+    }
+  }
+
+  function queueFlightAudio(source, urgent = false) {
+    initFlightAudio();
+    if (urgent) {
+      if (!flightAudioEl.paused) {
+        flightAudioEl.pause();
+        flightAudioEl.currentTime = 0;
+      }
+      flightAudioBusy = false;
+      flightAudioQueue.unshift(source);
+    } else {
+      flightAudioQueue.push(source);
+    }
+    playNextFlightAudio();
+  }
+
+  function updateAltitudeCallouts() {
+    const altitudeFt = plane.y * 3.28084;
+    const descending = altitudeFt < plane.lastAltitudeFt;
+    const ascending = altitudeFt > plane.lastAltitudeFt;
+    for (const threshold of ALTITUDE_CALLOUTS) {
+      const key = (descending ? 'down' : 'up') + ':' + threshold;
+      if (descending && plane.lastAltitudeFt >= threshold && altitudeFt < threshold && !plane.heardCallouts.has(key)) {
+        plane.heardCallouts.add(key);
+        queueFlightAudio('assets/' + threshold + '-ft-over-the-ground.mp3');
+      } else if (ascending && plane.lastAltitudeFt <= threshold && altitudeFt >= threshold && !plane.heardCallouts.has(key)) {
+        plane.heardCallouts.add(key);
+        queueFlightAudio('assets/' + threshold + '.wav');
+      }
+    }
+    plane.lastAltitudeFt = altitudeFt;
+  }
+
+  function updatePAPI() {
+    if (!papiLights.length) return;
+    const distance = Math.max(1, 170 - car.x);
+    const angle = Math.atan2(plane.y, distance) * 180 / Math.PI;
+    let whiteCount;
+    if (angle >= 3.6) whiteCount = 4;
+    else if (angle >= 3.1) whiteCount = 3;
+    else if (angle >= 2.6) whiteCount = 2;
+    else if (angle >= 2.1) whiteCount = 1;
+    else whiteCount = 0;
+    papiStatus = whiteCount + 'W' + (4 - whiteCount) + 'R';
+    papiLights.forEach((lamp, index) => {
+      lamp.material = index < whiteCount ? emissiveMat('#f8fafc') : emissiveMat('#ef4444');
+    });
+  }
+
+  function toggleLandingLights() {
+    if (!isPlaneVehicle()) return;
+    plane.lights = !plane.lights;
+    landingLightMeshes.forEach(mesh => mesh.setEnabled(plane.lights));
+    landingLights.forEach(light => {
+      light.setEnabled(plane.lights);
+      light.intensity = plane.lights ? 2.8 : 0;
+    });
+    syncFlightControls();
+    hudStatus('Landing lights ' + (plane.lights ? 'on' : 'off'));
   }
 
   function buildPlayerModel() {
@@ -964,6 +1105,8 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     if (carVisual) { carVisual.dispose(false, false); carVisual = null; }
     if (cockpitVisual) { cockpitVisual.dispose(false, false); cockpitVisual = null; }
     gearMeshes = [];
+    clearLandingLights();
+    plane.lights = false;
     if (key.startsWith('obj:')) {
       try {
         if (preset && preset.type === 'gltf') {
@@ -1000,6 +1143,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     }
     carVisual.parent = carRoot;
     if (cockpitVisual) cockpitVisual.parent = carRoot;
+    if (game.carChoice === 'plane') buildLandingLights();
     carKey = key;
   }
 
@@ -1357,6 +1501,13 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     for (let x = -360; x < -280; x += 20) {
       for (const z of [RUNWAY_Z - 23, RUNWAY_Z + 23]) part('approachLight', 1.3, 1.1, 1.3, x, 0.75, z, x > -320 ? green : red, world);
     }
+    const papiWhite = emissiveMat('#f8fafc');
+    for (let i = 0; i < 4; i++) {
+      const lamp = part('papiLamp', 3.2, 1.1, 3.2, 170, 1.2, RUNWAY_Z + 34 + i * 5, papiWhite, world);
+      lamp.rotation.y = Math.PI / 4;
+      papiLights.push(lamp);
+    }
+    papiLights.forEach(lamp => { lamp.material = papiWhite; });
     part('taxiway', 560, 0.12, 18, 0, 0.42, RUNWAY_Z + 60, asph, world).receiveShadows = true;
     for (const x of [-180, 0, 180]) {
       const taxi = part('taxiConnector', 18, 0.12, 60, x, 0.43, RUNWAY_Z + 30, asph, world);
@@ -1894,7 +2045,16 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   function placeCar(x, z, h) {
     car.x = x; car.z = z; car.h = h; car.v = 0; car.steer = 0; car.lat = 0;
     plane.y = 0; plane.vy = 0; plane.pitch = 0; plane.roll = 0; plane.flaps = 0; plane.gear = true; plane.spoil = false;
-    plane.grounded = false;
+    plane.grounded = false; plane.phase = 'ground'; plane.lights = false; plane.lastAltitudeFt = 0;
+    plane.heardCallouts.clear(); plane.sinkAlerted = false;
+    if (isPlaneVehicle() && game.flightMode === 'approach') {
+      car.v = 55; plane.y = 45; plane.vy = -2.8; plane.pitch = -0.05; plane.flaps = 2;
+      plane.phase = 'approach'; plane.lastAltitudeFt = plane.y * 3.28084;
+    } else if (isPlaneVehicle() && game.flightMode === 'airborne') {
+      car.v = 65; plane.y = 180; plane.vy = 0; plane.pitch = 0.05; plane.gear = false;
+      plane.phase = 'airborne'; plane.lastAltitudeFt = plane.y * 3.28084;
+    }
+    syncFlightControls();
     Object.assign(crash, { damage: 0, cooldown: 0, shake: 0, flash: 0, wrecked: false });
   }
   function groundHeight(x, z) {
@@ -2160,6 +2320,10 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     if (car.v < STALL * 0.8 && plane.pitch > 0.2) plane.pitch -= dt * 0.8;
     const vyT = car.v * Math.sin(plane.pitch) * 0.9 + lift * 2.5 * Math.cos(plane.pitch) - (plane.spoil ? 0.02 * car.v : 0);
     plane.vy += (vyT - plane.vy) * Math.min(1, 1.5 * dt) - (1 - clamp(lift, 0, 1)) * 1.5 * dt;
+    if (plane.phase === 'approach' && plane.y > 1) {
+      const targetVy = -Math.tan(3 * Math.PI / 180) * car.v;
+      plane.vy += (targetVy - plane.vy) * Math.min(1, 2.5 * dt);
+    }
     plane.y += plane.vy * dt;
     const onRunway = car.x >= RUNWAY.x0 && car.x <= RUNWAY.x1 && car.z >= RUNWAY.z0 && car.z <= RUNWAY.z1;
     if (plane.y <= 0.12) {
@@ -2181,6 +2345,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
       plane.y = 0;
       plane.vy = Math.max(0, plane.vy);
       plane.grounded = true;
+      plane.phase = 'ground';
       if (onRunway) {
         if (plane.spoil) car.v *= Math.exp(-1.6 * dt);
         if (plane.gear) car.v *= Math.exp(-0.08 * dt);
@@ -2190,7 +2355,15 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
       plane.pitch = Math.min(plane.pitch, 0.12);
     } else {
       plane.grounded = false;
+      plane.phase = plane.y <= 120 && plane.gear ? 'approach' : 'airborne';
     }
+    updateAltitudeCallouts();
+    updatePAPI();
+    if (plane.phase === 'approach' && plane.y * 3.28084 < 500 && plane.vy < -5 && !plane.sinkAlerted) {
+      plane.sinkAlerted = true;
+      queueFlightAudio('assets/SNKRAT.wav', true);
+    }
+    if (plane.y * 3.28084 > 600) plane.sinkAlerted = false;
     if (plane.y > 400) { plane.y = 400; plane.vy = Math.min(0, plane.vy); }
     const hs = car.v * Math.cos(plane.pitch);
     car.x += Math.sin(car.h) * hs * dt;
@@ -2308,7 +2481,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   function updateHUD(now) {
     $('spd').textContent = Math.round(Math.abs(player.mode === 'walk' ? player.speed : car.v) * 3.6);
     if (isPlaneVehicle()) {
-      $('alt').textContent = 'Altitude ' + Math.round(plane.y) + ' m · ' + (plane.grounded ? 'on ground' : 'airborne') + ' · pitch ' + Math.round(plane.pitch * 57.3) + '° · flaps ' + plane.flaps + ' · gear ' + (plane.gear ? 'down' : 'up') + ' · spoilers ' + (plane.spoil ? 'out' : 'in');
+      $('alt').textContent = 'Flight mode ' + (plane.phase === 'ground' ? 'Ground' : plane.phase === 'approach' ? 'Approach' : 'Airborne') + ' · altitude ' + Math.round(plane.y) + ' m · pitch ' + Math.round(plane.pitch * 57.3) + '° · flaps ' + plane.flaps + ' · gear ' + (plane.gear ? 'down' : 'up') + ' · lights ' + (plane.lights ? 'on' : 'off') + (papiStatus ? ' · PAPI ' + papiStatus : '');
     } else if (vehKind === 'heli') {
       $('alt').textContent = 'Altitude ' + Math.round(plane.y) + ' m · ' + (plane.grounded ? 'on ground' : 'airborne');
     } else {
@@ -2339,7 +2512,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
           : 'Walk: WASD / arrows · Shift sprint · E enter vehicle · C camera · R reset · Esc menu')
         : 'Drive: WASD / arrows · Space handbrake · E exit · C camera · R reset · Esc menu')
       : isPlaneVehicle()
-      ? 'Plane: W/S throttle · Up/Down pitch · A/D ailerons · Q/E rudder · F flaps · G gear · B spoilers · C camera · R reset · Esc menu'
+      ? 'Plane: W/S throttle · Up/Down pitch · A/D ailerons · Q/E rudder · F flaps · G gear · B spoilers · L lights · C camera · R reset · Esc menu'
       : (vehKind === 'heli'
         ? 'Helicopter: W/S climb · Up/Down forward/back · A/D turn · C camera · R reset · Esc menu'
         : 'Drive: WASD / arrows · Space handbrake · C camera · R reset · T time · Y weather · Esc menu');
@@ -2425,7 +2598,8 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         } else {
           buildCity(game.world, null, 4000);
         }
-        if (game.carChoice === 'plane' || game.carChoice === 'heli') spawn = [-240, RUNWAY_Z, Math.PI / 2];
+        if (game.carChoice === 'plane') spawn = [game.flightMode === 'approach' ? -500 : -240, RUNWAY_Z, Math.PI / 2];
+        if (game.carChoice === 'heli') spawn = [-240, RUNWAY_Z, Math.PI / 2];
         if (game.carChoice === 'boat') spawn = [0, 0, 0];
         worldSpawn = [spawn[0], spawn[1]];
         resetRace();
@@ -2469,7 +2643,8 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   function resetCar() {
     if (!game.running) return;
     if (game.mode === 'race' && arena) { placeArenaStart(); resetRace(); }
-    else if (isPlaneVehicle() || vehKind === 'heli') placeCar(-240, RUNWAY_Z, Math.PI / 2);
+    else if (isPlaneVehicle()) placeCar(game.flightMode === 'approach' ? -500 : -240, RUNWAY_Z, Math.PI / 2);
+    else if (vehKind === 'heli') placeCar(-240, RUNWAY_Z, Math.PI / 2);
     else {
       placeCar(worldSpawn[0], worldSpawn[1], 0);
       if (game.mode === 'walk' || game.mode === 'firstperson') {
@@ -2509,8 +2684,17 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   function refreshMenu() {
     $('mapBox').style.display = game.mode === 'race' ? 'none' : 'block';
     $('objBox').style.display = game.carChoice === 'obj' ? 'block' : 'none';
+    $('flightModeBox').style.display = game.carChoice === 'plane' ? 'block' : 'none';
     const map = MAPS[game.world];
     if (map) $('mapDescription').innerHTML = '<b>' + map.label + '</b> ' + map.description;
+    syncFlightControls();
+  }
+  function syncFlightControls() {
+    document.querySelectorAll('[data-key="flightMode"] button').forEach(button => {
+      button.classList.toggle('on', button.dataset.v === game.flightMode);
+    });
+    $('btnLights').style.display = isPlaneVehicle() ? 'inline-block' : 'none';
+    $('btnLights').textContent = 'Landing lights: ' + (plane.lights ? 'On' : 'Off');
   }
   const LOCAL_MODELS = {
     saab: {
@@ -2602,8 +2786,17 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   $('btnProp').addEventListener('click', dropProp);
   $('btnTime').addEventListener('click', cycleTime);
   $('btnWeather').addEventListener('click', cycleWeather);
+  $('btnLights').addEventListener('click', toggleLandingLights);
 
   // ---------- keyboard ----------
+  function activatePlaneAction(code) {
+    if (!isPlaneVehicle()) return;
+    if (code === 'KeyF') { plane.flaps = (plane.flaps + 1) % 3; hudStatus('Flaps ' + plane.flaps + ' of 2'); }
+    if (code === 'KeyG') { plane.gear = !plane.gear; hudStatus('Landing gear ' + (plane.gear ? 'down' : 'up')); }
+    if (code === 'KeyB') { plane.spoil = !plane.spoil; hudStatus('Spoilers ' + (plane.spoil ? 'out' : 'in')); }
+    if (code === 'KeyL') toggleLandingLights();
+  }
+
   addEventListener('keydown', e => {
     if (e.target.matches && e.target.matches('input')) return;
     if (KEYS.has(e.code)) {
@@ -2617,11 +2810,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
       const views = ['chase', 'far', 'top', 'hood', 'cockpit'];
       game.cam = views[(views.indexOf(game.cam) + 1) % views.length];
     }
-    if (isPlaneVehicle()) {
-      if (e.code === 'KeyF') { plane.flaps = (plane.flaps + 1) % 3; hudStatus('Flaps ' + plane.flaps + ' of 2'); }
-      if (e.code === 'KeyG') { plane.gear = !plane.gear; hudStatus('Landing gear ' + (plane.gear ? 'down' : 'up')); }
-      if (e.code === 'KeyB') { plane.spoil = !plane.spoil; hudStatus('Spoilers ' + (plane.spoil ? 'out' : 'in')); }
-    }
+    activatePlaneAction(e.code);
     if (e.code === 'KeyR') resetCar();
     if (e.code === 'KeyE' && game.mode === 'walk') enterNearestVehicle();
     if (e.code === 'KeyT') cycleTime();
@@ -2650,6 +2839,8 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         const views = ['chase', 'far', 'top', 'hood', 'cockpit'];
         game.cam = views[(views.indexOf(game.cam) + 1) % views.length];
       }
+      if (code === 'KeyE' && game.mode === 'walk') enterNearestVehicle();
+      activatePlaneAction(code);
     });
     button.addEventListener('pointerup', release);
     button.addEventListener('pointercancel', release);
@@ -2660,6 +2851,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   refreshMenu();
   syncEnvButtons();
   syncCarButtons();
+  syncFlightControls();
   hudStatus('Choose a mode and press Start.');
   applyEnv();
   let last = performance.now();

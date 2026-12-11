@@ -7,6 +7,8 @@ Toronto, Hong Kong, New York, and London maps. It includes:
 - Cars, emergency vehicles, aircraft, boats, and custom OBJ models
 - Four procedural city maps: Toronto, Hong Kong, New York, and London
 - Bundled Saab 340B, UH-60, cockpit, and SUV OBJ models
+- Ground, approach, and airborne Saab 340 flight modes with PAPI, landing lights,
+  radio-altitude callouts, and sink-rate warnings
 - Bridges, waterways, highways, traffic, trains, and a race arena
 - Vehicle damage, crash impulses, camera shake, and wreck resets
 - Swept collision physics for buildings and high-speed crashes
