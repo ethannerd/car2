@@ -152,15 +152,15 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
       <div class="setting-card" id="mapBox">
         <h3>Map</h3>
         <div class="opts three" data-group data-key="world">
-          <button data-v="downtown" class="on">Downtown</button>
-          <button data-v="suburbs">Suburbs</button>
-          <button data-v="industrial">Industrial</button>
-          <button data-v="city">City</button>
+          <button data-v="toronto" class="on">Toronto</button>
+          <button data-v="hongkong">Hong Kong</button>
+          <button data-v="newyork">New York</button>
+          <button data-v="london">London</button>
           <button data-v="urban">Urban OBJ</button>
           <button data-v="osm">OpenStreetMap</button>
           <button data-v="esri">Esri satellite</button>
         </div>
-        <p class="dim small"><b>City</b> merges every district. Generated maps include bridges, highways, traffic, trains, airports and helipads.</p>
+        <p class="dim small" id="mapDescription"><b>Toronto</b> blends a dense downtown with parks and residential districts.</p>
       </div>
 
       <div class="setting-card">
@@ -491,7 +491,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   rain.gravity = new V3(0, -6, 0);
 
   // ---------- game state ----------
-  const game = { mode: 'open', world: 'downtown', carChoice: 'car', carSource: null, flip: false, cam: 'chase', running: false, paused: false };
+  const game = { mode: 'open', world: 'toronto', carChoice: 'car', carSource: null, flip: false, cam: 'chase', running: false, paused: false };
   const OBJ_PRESETS = {
     realcar: {
       url: 'assets/models/suv.obj',
@@ -547,11 +547,41 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     obj:       { label: 'OBJ model', speed: 1.0, r: 1.7 }
   };
   const MAPS = {
-    downtown:   { label: 'Downtown',   w: { tower: .14, office: .12, apartment: .12, shop: .1, church: .02, warehouse: .02, garage: .06, lot: .05, park: .05, mall: .04, houses: .06, hospital: .03, gas: .03, school: .02, fire: .01, gap: .03 } },
-    suburbs:    { label: 'Suburbs',    w: { houses: .4, shop: .07, apartment: .03, church: .02, lot: .08, park: .14, mall: .08, gas: .05, school: .04, hospital: .01, fire: .01, gap: .07 } },
-    industrial: { label: 'Industrial', w: { warehouse: .32, garage: .16, lot: .2, shop: .05, office: .05, park: .02, gas: .05, fire: .02, gap: .13 } },
-    city:       { label: 'City',       w: { tower: .08, office: .08, apartment: .08, shop: .07, church: .02, warehouse: .10, garage: .07, lot: .08, park: .08, mall: .05, houses: .15, hospital: .025, gas: .04, school: .025, fire: .015, gap: .06 } },
-    urban:      { label: 'Urban OBJ',  w: { tower: .16, office: .14, apartment: .14, shop: .1, park: .08, mall: .04, houses: .1, hospital: .03, gas: .03, garage: .06, lot: .06, gap: .06 } }
+    toronto: {
+      label: 'Toronto',
+      description: 'A balanced waterfront city with a tall downtown core, parks, and residential districts.',
+      ground: '#4d7c3a',
+      seed: 7,
+      w: { tower: .14, office: .14, apartment: .13, shop: .1, church: .02, warehouse: .02, garage: .06, lot: .05, park: .08, mall: .04, houses: .08, hospital: .03, gas: .03, school: .02, fire: .01, gap: .05 }
+    },
+    hongkong: {
+      label: 'Hong Kong',
+      description: 'A dense vertical city with towering offices, apartments, and compact commercial blocks.',
+      ground: '#365a49',
+      seed: 19,
+      w: { tower: .25, office: .18, apartment: .22, shop: .13, church: .01, warehouse: .02, garage: .04, lot: .03, park: .03, mall: .04, houses: .02, hospital: .02, gas: .02, school: .01, fire: .01, gap: .02 }
+    },
+    newyork: {
+      label: 'New York',
+      description: 'A high-density Manhattan-style grid of towers, offices, apartments, and busy blocks.',
+      ground: '#526149',
+      seed: 41,
+      w: { tower: .23, office: .21, apartment: .17, shop: .12, church: .01, warehouse: .02, garage: .05, lot: .04, park: .04, mall: .04, houses: .02, hospital: .02, gas: .02, school: .01, fire: .01, gap: .01 }
+    },
+    london: {
+      label: 'London',
+      description: 'A lower, greener city with houses, parks, churches, terraces, and a compact center.',
+      ground: '#547044',
+      seed: 73,
+      w: { tower: .06, office: .07, apartment: .11, shop: .09, church: .04, warehouse: .03, garage: .05, lot: .05, park: .16, mall: .03, houses: .22, hospital: .02, gas: .03, school: .03, fire: .01, gap: .08 }
+    },
+    urban: {
+      label: 'Urban OBJ',
+      description: 'A bundled urban OBJ scene layered over the procedural roads and airport.',
+      ground: '#4d7c3a',
+      seed: 97,
+      w: { tower: .16, office: .14, apartment: .14, shop: .1, park: .08, mall: .04, houses: .1, hospital: .03, gas: .03, garage: .06, lot: .06, gap: .06 }
+    }
   };
   const held = {};
   const KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight']);
@@ -1403,7 +1433,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
 
   // ---------- procedural city ----------
   function buildCity(preset, tex, size) {
-    const map = MAPS[preset] || MAPS.downtown;
+    const map = MAPS[preset] || MAPS.toronto;
     const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: size, height: size }, scene);
     ground.parent = world;
     ground.receiveShadows = true;
@@ -1413,7 +1443,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
       gm.specularColor = BABYLON.Color3.Black();
       ground.material = gm;
     } else {
-      ground.material = mat(preset === 'industrial' ? '#6b6f5a' : '#4d7c3a', 0.02);
+      ground.material = mat(map.ground, 0.02);
     }
     worldHalf = RING_R + 60;
 
@@ -1451,7 +1481,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     buildTrainSystem();
 
     // city blocks
-    const rnd = rng(preset === 'suburbs' ? 21 : preset === 'industrial' ? 33 : 7);
+    const rnd = rng(map.seed);
     const treeMat = mat('#2f6b2f', 0.02), parkMat = mat('#3f8a3f', 0.02);
     const kinds = Object.entries(map.w).filter(([, w]) => w > 0);
     const totalW = kinds.reduce((s, k) => s + k[1], 0);
@@ -2274,7 +2304,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     rainNode.position.set(activeX, 0, activeZ);
   }
 
-  const MAP_NAMES = { downtown: 'Downtown', suburbs: 'Suburbs', industrial: 'Industrial', city: 'City', urban: 'Urban OBJ', osm: 'OpenStreetMap', esri: 'Esri satellite' };
+  const MAP_NAMES = { toronto: 'Toronto', hongkong: 'Hong Kong', newyork: 'New York', london: 'London', urban: 'Urban OBJ', osm: 'OpenStreetMap', esri: 'Esri satellite' };
   function updateHUD(now) {
     $('spd').textContent = Math.round(Math.abs(player.mode === 'walk' ? player.speed : car.v) * 3.6);
     if (isPlaneVehicle()) {
@@ -2295,7 +2325,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         : game.mode === 'walk'
           ? (player.mode === 'walk' ? 'Walk mode · on foot' : 'Walk mode · in ' + VEH[vehKind].label)
           : 'Open world';
-      $('mode').textContent = modeLabel + ' · ' + (MAP_NAMES[game.world] || 'Downtown') + (props.length ? ' · props ' + props.length : '');
+      $('mode').textContent = modeLabel + ' · ' + (MAP_NAMES[game.world] || 'Toronto') + (props.length ? ' · props ' + props.length : '');
       $('times').textContent = '';
     }
     if (game.mode !== 'race' && game.mode === 'walk' && player.mode === 'vehicle') {
@@ -2369,8 +2399,8 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
             hudStatus('OSM: ' + info.buildingCount + ' buildings, ' + info.roadCount + ' road segments, ' + info.signalCount + ' traffic controls.');
           } catch (e) {
             clearWorld();
-            hudStatus('OpenStreetMap unavailable (' + e.message + '). Using Downtown instead.');
-            buildCity('downtown', null, 4000);
+            hudStatus('OpenStreetMap unavailable (' + e.message + '). Using Toronto instead.');
+            buildCity('toronto', null, 4000);
           }
         } else if (game.world === 'esri') {
           setMsg('Loading Esri satellite tiles…');
@@ -2382,7 +2412,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
             hudStatus(e.message + '. Using generated ground instead.');
           }
           groundTex = tex;
-          buildCity('downtown', tex, size);
+          buildCity('toronto', tex, size);
         } else if (game.world === 'urban') {
           setMsg('Loading urban OBJ scene…');
           buildCity('urban', null, 4000);
@@ -2479,6 +2509,8 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   function refreshMenu() {
     $('mapBox').style.display = game.mode === 'race' ? 'none' : 'block';
     $('objBox').style.display = game.carChoice === 'obj' ? 'block' : 'none';
+    const map = MAPS[game.world];
+    if (map) $('mapDescription').innerHTML = '<b>' + map.label + '</b> ' + map.description;
   }
   const LOCAL_MODELS = {
     saab: {

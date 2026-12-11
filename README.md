@@ -1,10 +1,11 @@
 # Babylon Drive
 
 A single-page Babylon.js open-world driving game with procedurally generated
-downtown, suburb, industrial, and combined-city maps. It includes:
+Toronto, Hong Kong, New York, and London maps. It includes:
 
 - Walking mode with on-foot movement and vehicle entry/exit
 - Cars, emergency vehicles, aircraft, boats, and custom OBJ models
+- Four procedural city maps: Toronto, Hong Kong, New York, and London
 - Bundled Saab 340B, UH-60, cockpit, and SUV OBJ models
 - Bridges, waterways, highways, traffic, trains, and a race arena
 - Vehicle damage, crash impulses, camera shake, and wreck resets
