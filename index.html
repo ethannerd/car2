@@ -1,0 +1,2095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Babylon Drive: Open World & Race Arena</title>
+<meta name="claude:search" content="A browser driving and flying game built with Babylon.js. Drive cars, trucks, buses, police, ambulances and fire engines, fly planes and helicopters, or sail a boat through a large generated city with a river, bridges, a highway ring road, gas stations, an airport, hospital helipads, AI traffic, day, sunset, night, rain and fog, and an arena race against AI racers." />
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@7.0.0/babylon.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@7.0.0/babylonjs.loaders.min.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#07101f;--panel:rgba(15,23,42,.94);--line:rgba(148,163,184,.22);--text:#f8fafc;--muted:#9fb0c9;--accent:#38bdf8}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
+button,input{font:inherit}
+#c{width:100%;height:100%;display:block;outline:none;touch-action:none}
+#hud{position:fixed;left:18px;top:18px;pointer-events:none;width:min(340px,calc(100% - 36px));padding:16px 18px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,rgba(15,23,42,.92),rgba(8,15,30,.72));box-shadow:0 18px 50px rgba(0,0,0,.28);backdrop-filter:blur(14px);font-variant-numeric:tabular-nums}
+#hud::before{content:"";display:block;width:42px;height:3px;margin-bottom:12px;border-radius:99px;background:linear-gradient(90deg,var(--accent),#818cf8)}
+#hud .speed{font-size:34px;font-weight:800;line-height:1;letter-spacing:-.04em}
+#hud .speed small{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#hud #mode{font-size:13px;font-weight:650;margin-top:9px;color:#dbeafe}
+#hud #env,#hud #alt{font-size:12px;margin-top:3px;color:var(--muted)}
+#hud #times{font-size:12px;margin-top:9px;padding-top:9px;border-top:1px solid var(--line);white-space:pre-line;color:#cbd5e1}
+#hud #flash{font-size:14px;font-weight:800;color:#fde68a;margin-top:8px;min-height:18px;text-shadow:0 1px 12px rgba(250,204,21,.35)}
+#hud #status{font-size:12px;color:#fda4af;margin-top:5px;max-width:380px}
+#bar{position:fixed;left:18px;right:18px;bottom:18px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px;border:1px solid var(--line);border-radius:16px;background:rgba(8,15,30,.72);box-shadow:0 16px 45px rgba(0,0,0,.25);backdrop-filter:blur(12px)}
+#bar .keys{font-size:11px;color:#b9c7dc;padding:7px 10px;margin-left:auto;border-left:1px solid var(--line)}
+button{color:var(--text);background:linear-gradient(180deg,rgba(51,65,85,.88),rgba(30,41,59,.88));border:1px solid rgba(148,163,184,.27);border-radius:10px;padding:9px 13px;cursor:pointer;transition:transform .16s ease,border-color .16s ease,background .16s ease,box-shadow .16s ease}
+button:hover{transform:translateY(-1px);border-color:rgba(56,189,248,.7);background:linear-gradient(180deg,#334155,#1e293b);box-shadow:0 8px 20px rgba(2,8,23,.22)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default;transform:none}
+button.on{border-color:#38bdf8;background:linear-gradient(135deg,#2563eb,#0ea5e9);box-shadow:0 8px 24px rgba(37,99,235,.28)}
+button.primary{width:100%;padding:13px 18px;margin-top:16px;font-weight:800;font-size:16px;border-color:#4ade80;background:linear-gradient(135deg,#16a34a,#059669);box-shadow:0 12px 30px rgba(22,163,74,.24)}
+button.primary:hover{background:linear-gradient(135deg,#22c55e,#10b981)}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto;background:radial-gradient(circle at 50% 20%,rgba(37,99,235,.22),transparent 42%),rgba(3,7,18,.82);backdrop-filter:blur(7px)}
+.panel{position:relative;width:min(780px,100%);padding:28px;border:1px solid rgba(148,163,184,.24);border-radius:24px;background:linear-gradient(145deg,var(--panel),rgba(15,23,42,.86));box-shadow:0 30px 90px rgba(0,0,0,.45);max-height:calc(100vh - 48px);overflow:auto}
+.panel::before{content:"";position:absolute;inset:0 0 auto;height:3px;border-radius:24px 24px 0 0;background:linear-gradient(90deg,#38bdf8,#818cf8,#22d3ee)}
+.panel h1{margin:2px 0 5px;font-size:clamp(28px,4vw,38px);line-height:1;letter-spacing:-.045em}
+.panel h3{margin:20px 0 9px;font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:#93c5fd}
+.panel-intro{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.panel-intro .dim{max-width:590px;margin:0}
+.brand-mark{display:grid;place-items:center;flex:none;width:48px;height:48px;border:1px solid rgba(56,189,248,.5);border-radius:14px;background:linear-gradient(135deg,rgba(37,99,235,.4),rgba(14,165,233,.2));font-size:22px;font-weight:900;color:#bae6fd}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.setting-card{padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(30,41,59,.38)}
+.setting-card h3{margin:0 0 9px}
+.dim{opacity:.78;font-size:14px;line-height:1.55;color:#d3deec}
+.small{font-size:12px;line-height:1.5}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.opts.three{grid-template-columns:repeat(3,1fr)}
+.opts.four{grid-template-columns:repeat(4,1fr)}
+.opts.veh{grid-template-columns:repeat(4,1fr)}
+.opts button{width:100%;text-align:left;font-size:13px}
+input[type=text]{width:100%;background:#080f1e;border:1px solid #334155;color:var(--text);border-radius:10px;padding:11px 12px;margin-top:8px;font:inherit}
+input[type=file]{width:100%;margin-top:10px;padding:9px;border:1px dashed #475569;border-radius:10px;background:#080f1e;font:inherit;color:#cbd5e1}
+label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:#dbeafe}
+#objBox{margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(8,15,30,.48)}
+#msg{font-size:13px;color:#fbbf24;min-height:18px;margin-top:12px;text-align:center}
+#resume{display:none;background:linear-gradient(135deg,#334155,#1e293b);border-color:#64748b}
+@media(max-width:720px){
+  #menu{padding:10px}.panel{padding:20px;border-radius:18px;max-height:calc(100vh - 20px)}
+  .settings-grid{grid-template-columns:1fr}.opts.three,.opts.four,.opts.veh{grid-template-columns:1fr 1fr}
+  #hud{left:10px;top:10px;width:calc(100% - 20px);padding:12px 14px}
+  #bar{left:10px;right:10px;bottom:10px}
+  #bar .keys{width:100%;margin:0;border-left:0;border-top:1px solid var(--line)}
+}
+@media(max-width:430px){
+  .opts,.opts.three,.opts.four,.opts.veh{grid-template-columns:1fr}
+  .panel-intro{gap:12px}.brand-mark{width:40px;height:40px}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="speed"><span id="spd">0</span><small> km/h</small></div>
+  <div id="mode">Not started</div>
+  <div id="env"></div>
+  <div id="alt"></div>
+  <div id="times"></div>
+  <div id="flash"></div>
+  <div id="status"></div>
+</div>
+
+<div id="bar">
+  <button id="btnMenu">Menu</button>
+  <button id="btnTime">Time: Day</button>
+  <button id="btnWeather">Weather: Clear</button>
+  <button id="btnProp">Drop OBJ prop</button>
+  <span class="keys" id="keysHelp">Drive: WASD / arrows · Space handbrake · C camera · R reset · T time · Y weather · Esc menu</span>
+</div>
+
+<div id="menu">
+  <div class="panel">
+    <div class="panel-intro">
+      <div>
+        <h1>Babylon Drive</h1>
+        <p class="dim">Walk the city, enter vehicles, drive, fly or sail through a large generated world, or race an arena against five AI racers.</p>
+      </div>
+      <div class="brand-mark" aria-hidden="true">BD</div>
+    </div>
+
+    <div class="setting-card">
+      <h3>Game mode</h3>
+      <div class="opts three" data-group data-key="mode">
+        <button data-v="open" class="on">Open world</button>
+        <button data-v="walk">Walk mode</button>
+        <button data-v="race">Race arena (5 AI racers)</button>
+      </div>
+    </div>
+
+    <div class="settings-grid">
+      <div class="setting-card" id="mapBox">
+        <h3>Map</h3>
+        <div class="opts three" data-group data-key="world">
+          <button data-v="downtown" class="on">Downtown</button>
+          <button data-v="suburbs">Suburbs</button>
+          <button data-v="industrial">Industrial</button>
+          <button data-v="city">City</button>
+          <button data-v="osm">OpenStreetMap</button>
+          <button data-v="esri">Esri satellite</button>
+        </div>
+        <p class="dim small"><b>City</b> merges every district. Generated maps include bridges, highways, traffic, trains, airports and helipads.</p>
+      </div>
+
+      <div class="setting-card">
+        <h3>Environment</h3>
+        <div class="opts three" data-group data-key="time">
+          <button data-v="day" class="on">Day</button>
+          <button data-v="sunset">Sunset</button>
+          <button data-v="night">Night</button>
+        </div>
+        <div class="opts four" data-group data-key="weather" style="margin-top:7px">
+          <button data-v="clear" class="on">Clear</button>
+          <button data-v="cloudy">Cloudy</button>
+          <button data-v="rain">Rain</button>
+          <button data-v="fog">Fog</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="setting-card" style="margin-top:14px">
+      <h3>Vehicle</h3>
+      <div class="opts veh" data-group data-key="carChoice">
+        <button data-v="car" class="on">Car</button>
+        <button data-v="sports">Sports car</button>
+        <button data-v="van">Van</button>
+        <button data-v="truck">Truck</button>
+        <button data-v="bus">Bus</button>
+        <button data-v="police">Police car</button>
+        <button data-v="ambulance">Ambulance</button>
+        <button data-v="firetruck">Fire truck</button>
+        <button data-v="moto">Motorbike</button>
+        <button data-v="plane">Plane</button>
+        <button data-v="heli">Helicopter</button>
+        <button data-v="boat">Boat</button>
+        <button data-v="obj">OBJ model</button>
+      </div>
+      <p class="dim small" id="planeNote">Plane: W/S throttle, Up/Down pitch, A/D ailerons, Q/E rudder, F flaps, G landing gear, B spoilers. Helicopter: W/S climb, Up/Down movement, A/D turn. Boat: sails the river and ponds. C cycles cameras.</p>
+      <div id="objBox" style="display:none">
+        <input type="text" id="objUrl" placeholder="https://example.com/vehicle.obj" />
+        <input type="file" id="objFile" accept=".obj" />
+        <label class="chk"><input type="checkbox" id="flip" /> Flip model forward (180°)</label>
+        <p class="dim small">A local file always works. A URL only works if that server allows cross-origin requests.</p>
+      </div>
+    </div>
+
+    <button id="start" class="primary">Start</button>
+    <button id="resume" class="primary" style="background:#1c2744;border-color:#33487a">Resume</button>
+    <div id="msg"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- settings ----------
+  const LAT = 43.6532, LON = -79.3832, ZOOM = 17, TILES = 4;
+  const OSM_LAT_R = 0.011, OSM_LON_R = 0.0155;
+  const TAU = Math.PI * 2;
+  const N = 30, BLOCK = 36, ROAD = 12, P = BLOCK + ROAD;      // 30 x 30 blocks
+  const SPAN = N * P, HALF = SPAN / 2;                         // 1440 m square
+  const RIVER_HALF = 70;                                       // river runs north-south through x = 0
+  const BRIDGE_Z = [-144, 144];
+  const RING_R = HALF + 40;                                    // highway ring road centre line
+  const AIR = { x0: -300, x1: 300, z0: -725, z1: -395 };       // airport zone on the north side
+  const RUNWAY_Z = -600;
+  const $ = id => document.getElementById(id);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const V3 = BABYLON.Vector3;
+  const C3 = (r, g, b) => new BABYLON.Color3(r, g, b);
+
+  // ---------- engine & scene ----------
+  const canvas = $('c');
+  const engine = new BABYLON.Engine(canvas, true, { antialias: true });
+  const scene = new BABYLON.Scene(engine);
+  scene.clearColor = new BABYLON.Color4(0.55, 0.74, 0.92, 1);
+  scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
+  scene.fogDensity = 0.0007;
+  scene.fogColor = C3(0.55, 0.74, 0.92);
+
+  const cam = new BABYLON.FreeCamera('cam', new V3(0, 8, -14), scene);
+  cam.minZ = 0.2; cam.maxZ = 5000; cam.fov = 0.95;
+
+  const hemi = new BABYLON.HemisphericLight('hemi', new V3(0, 1, 0), scene);
+  hemi.intensity = 0.85;
+  hemi.groundColor = C3(0.35, 0.33, 0.3);
+  const sun = new BABYLON.DirectionalLight('sun', new V3(-0.45, -1, 0.5), scene);
+  sun.intensity = 1.0;
+  sun.autoUpdateExtends = false;
+  sun.orthoLeft = -120; sun.orthoRight = 120; sun.orthoTop = 120; sun.orthoBottom = -120;
+  sun.shadowMinZ = 1; sun.shadowMaxZ = 500;
+  const shadowGen = new BABYLON.ShadowGenerator(1024, sun);
+  shadowGen.usePercentageCloserFiltering = true;
+  shadowGen.setDarkness(0.4);
+  shadowGen.autoUpdateExtends = false;
+
+  // ---------- materials & helpers ----------
+  const matCache = {};
+  const facades = [];
+  function mat(hex, spec = 0.1) {
+    const key = hex + '|' + spec;
+    if (!matCache[key]) {
+      const m = new BABYLON.StandardMaterial('m' + key, scene);
+      m.diffuseColor = BABYLON.Color3.FromHexString(hex);
+      m.specularColor = C3(spec, spec, spec);
+      matCache[key] = m;
+    }
+    return matCache[key];
+  }
+  function emissiveMat(hex) {
+    const key = 'em|' + hex;
+    if (!matCache[key]) {
+      const m = new BABYLON.StandardMaterial(key, scene);
+      const col = BABYLON.Color3.FromHexString(hex);
+      m.diffuseColor = col.scale(0.3);
+      m.emissiveColor = col;
+      matCache[key] = m;
+    }
+    return matCache[key];
+  }
+  function dblMat(hex) {
+    const key = 'dbl|' + hex;
+    if (!matCache[key]) {
+      const m = new BABYLON.StandardMaterial('d' + key, scene);
+      m.diffuseColor = BABYLON.Color3.FromHexString(hex);
+      m.specularColor = C3(0.2, 0.2, 0.2);
+      m.backFaceCulling = false;
+      matCache[key] = m;
+    }
+    return matCache[key];
+  }
+  let waterMat = null;
+  function getWaterMat() {
+    if (!waterMat) {
+      waterMat = new BABYLON.StandardMaterial('water', scene);
+      waterMat.diffuseColor = C3(0.12, 0.38, 0.58);
+      waterMat.specularColor = C3(0.9, 0.9, 0.95);
+      waterMat.specularPower = 64;
+      waterMat.alpha = 0.9;
+    }
+    return waterMat;
+  }
+
+  const winCache = {};
+  function winTex(uB, vB) {
+    const key = uB + 'x' + vB;
+    if (winCache[key]) return winCache[key];
+    const diff = new BABYLON.DynamicTexture('wd' + key, { width: 256, height: 256 }, scene, true);
+    const lit = new BABYLON.DynamicTexture('wl' + key, { width: 256, height: 256 }, scene, true);
+    const dc = diff.getContext(), lc = lit.getContext();
+    dc.fillStyle = '#ffffff'; dc.fillRect(0, 0, 256, 256);
+    lc.fillStyle = '#000000'; lc.fillRect(0, 0, 256, 256);
+    let s = 17;
+    const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let y = 20; y < 236; y += 64) {
+      for (let x = 14; x < 244; x += 46) {
+        dc.fillStyle = '#2c3a4c'; dc.fillRect(x, y, 30, 42);
+        dc.fillStyle = '#6f8aa6'; dc.fillRect(x + 2, y + 2, 26, 6);
+        lc.fillStyle = r() < 0.7 ? (r() < 0.5 ? '#ffd27a' : '#ffe8b0') : '#101010';
+        lc.fillRect(x, y, 30, 42);
+      }
+    }
+    diff.update(); lit.update();
+    diff.uScale = uB; diff.vScale = vB;
+    lit.uScale = uB; lit.vScale = vB;
+    winCache[key] = { diff, lit };
+    return winCache[key];
+  }
+  function facadeMat(hex, w, h) {
+    const uB = clamp(Math.round(w / 5), 1, 10), vB = clamp(Math.round(h / 3.6), 1, 14);
+    const key = 'f|' + hex + '|' + uB + '|' + vB;
+    if (!matCache[key]) {
+      const t = winTex(uB, vB);
+      const m = new BABYLON.StandardMaterial(key, scene);
+      m.diffuseTexture = t.diff;
+      m.diffuseColor = BABYLON.Color3.FromHexString(hex);
+      m.specularColor = C3(0.15, 0.15, 0.15);
+      m.emissiveTexture = t.lit;
+      m.emissiveColor = C3(0, 0, 0);
+      facades.push(m);
+      matCache[key] = m;
+    }
+    return matCache[key];
+  }
+  function rng(seed) {
+    let s = seed >>> 0;
+    return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  }
+
+  let casters = [];
+  function box(name, w, h, d, x, y, z, m, parent) {
+    const b = BABYLON.MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
+    b.position.set(x, y, z);
+    b.material = m;
+    if (parent) b.parent = parent;
+    casters.push(b);
+    return b;
+  }
+  function part(name, w, h, d, x, y, z, m, parent) {
+    const b = BABYLON.MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
+    b.position.set(x, y, z);
+    b.material = m;
+    if (parent) b.parent = parent;
+    return b;
+  }
+  function cyl(name, opts, x, y, z, m, parent, rotY = 0) {
+    const c = BABYLON.MeshBuilder.CreateCylinder(name, opts, scene);
+    c.position.set(x, y, z);
+    c.rotation.y = rotY;
+    c.material = m;
+    if (parent) c.parent = parent;
+    return c;
+  }
+  function extrude(name, pts, h, m, parent) {
+    const n = pts.length, pos = [], idx = [];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, b = pos.length / 3;
+      pos.push(pts[i][0], 0, pts[i][1], pts[j][0], 0, pts[j][1], pts[j][0], h, pts[j][1], pts[i][0], h, pts[i][1]);
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+    let cx = 0, cz = 0;
+    pts.forEach(p => { cx += p[0]; cz += p[1]; });
+    cx /= n; cz /= n;
+    const base = pos.length / 3;
+    for (let i = 0; i < n; i++) pos.push(pts[i][0], h, pts[i][1]);
+    const centre = pos.length / 3;
+    pos.push(cx, h, cz);
+    for (let i = 0; i < n; i++) idx.push(centre, base + i, base + (i + 1) % n);
+    const normals = [];
+    BABYLON.VertexData.ComputeNormals(pos, idx, normals);
+    const vd = new BABYLON.VertexData();
+    vd.positions = pos; vd.indices = idx; vd.normals = normals;
+    const mesh = new BABYLON.Mesh(name, scene);
+    vd.applyToMesh(mesh);
+    mesh.material = m;
+    if (parent) mesh.parent = parent;
+    casters.push(mesh);
+    return mesh;
+  }
+  function fmt(ms) {
+    const s = ms / 1000, m = Math.floor(s / 60);
+    return m + ':' + (s % 60).toFixed(2).padStart(5, '0');
+  }
+  function setMsg(t) { $('msg').textContent = t; }
+  function hudStatus(t) { $('status').textContent = t; }
+
+  // ---------- environment ----------
+  const TIMES = {
+    day:    { dir: [-0.45, -1, 0.5], sun: 1.0, hemi: 0.85, sky: [0.55, 0.74, 0.92], night: 0, label: 'Day' },
+    sunset: { dir: [-0.95, -0.32, 0.25], sun: 0.9, hemi: 0.55, sky: [0.95, 0.55, 0.35], night: 0.25, label: 'Sunset' },
+    night:  { dir: [-0.2, -1, 0.2], sun: 0.0, hemi: 0.16, sky: [0.02, 0.03, 0.08], night: 1, label: 'Night' }
+  };
+  const WEATHERS = {
+    clear:  { fog: 0.0007, grey: 0,    sunM: 1,    hemiM: 1,   rain: false, label: 'Clear' },
+    cloudy: { fog: 0.0013, grey: 0.55, sunM: 0.45, hemiM: 0.8, rain: false, label: 'Cloudy' },
+    rain:   { fog: 0.0024, grey: 0.75, sunM: 0.3,  hemiM: 0.6, rain: true,  label: 'Rain' },
+    fog:    { fog: 0.006,  grey: 0.9,  sunM: 0.25, hemiM: 0.7, rain: false, label: 'Fog' }
+  };
+  const env = { time: 'day', weather: 'clear' };
+  const GREY = [0.6, 0.62, 0.66];
+  let sunDir = new V3(-0.45, -1, 0.5);
+
+  function setNight(k) {
+    for (const m of facades) m.emissiveColor = C3(k * 0.95, k * 0.8, k * 0.45);
+  }
+  function applyEnv() {
+    const T = TIMES[env.time], W = WEATHERS[env.weather];
+    const sky = T.sky.map((c, i) => c * (1 - W.grey) + GREY[i] * W.grey * Math.max(0.15, 1 - T.night));
+    scene.clearColor = new BABYLON.Color4(sky[0], sky[1], sky[2], 1);
+    scene.fogColor = C3(sky[0], sky[1], sky[2]);
+    scene.fogDensity = W.fog;
+    sunDir = new V3(T.dir[0], T.dir[1], T.dir[2]).normalize();
+    sun.direction = sunDir;
+    sun.intensity = T.sun * W.sunM;
+    hemi.intensity = T.hemi * W.hemiM;
+    hemi.diffuse = T.night > 0.5 ? C3(0.6, 0.7, 1) : C3(1, 1, 1);
+    setNight(T.night);
+    if (W.rain) rain.start(); else rain.stop();
+    $('env').textContent = T.label + ' · ' + W.label;
+    $('btnTime').textContent = 'Time: ' + T.label;
+    $('btnWeather').textContent = 'Weather: ' + W.label;
+  }
+
+  const rainTex = new BABYLON.DynamicTexture('rainT', { width: 8, height: 32 }, scene, false);
+  {
+    const c = rainTex.getContext();
+    c.clearRect(0, 0, 8, 32);
+    const g = c.createLinearGradient(0, 0, 0, 32);
+    g.addColorStop(0, 'rgba(200,220,255,0)');
+    g.addColorStop(1, 'rgba(200,225,255,0.9)');
+    c.fillStyle = g;
+    c.fillRect(3, 0, 2, 32);
+    rainTex.hasAlpha = true;
+    rainTex.update();
+  }
+  const rainNode = new BABYLON.TransformNode('rainNode', scene);
+  const rain = new BABYLON.ParticleSystem('rain', 2500, scene);
+  rain.particleTexture = rainTex;
+  rain.emitter = rainNode;
+  rain.minEmitBox = new V3(-55, 14, -55);
+  rain.maxEmitBox = new V3(55, 20, 55);
+  rain.direction1 = new V3(-1.2, -28, -0.8);
+  rain.direction2 = new V3(-2.0, -34, -1.0);
+  rain.minSize = 0.15; rain.maxSize = 0.25;
+  rain.minLifeTime = 0.5; rain.maxLifeTime = 0.9;
+  rain.emitRate = 1800;
+  rain.minEmitPower = 1; rain.maxEmitPower = 2;
+  rain.gravity = new V3(0, -6, 0);
+
+  // ---------- game state ----------
+  const game = { mode: 'open', world: 'downtown', carChoice: 'car', carSource: null, flip: false, cam: 'chase', running: false, paused: false };
+  const VEH = {
+    car:       { label: 'Car', speed: 1.0, r: 1.7 },
+    sports:    { label: 'Sports car', speed: 1.3, r: 1.7 },
+    van:       { label: 'Van', speed: 0.9, r: 2.1 },
+    truck:     { label: 'Truck', speed: 0.7, r: 2.5 },
+    bus:       { label: 'Bus', speed: 0.6, r: 3.0 },
+    police:    { label: 'Police car', speed: 1.1, r: 1.7 },
+    ambulance: { label: 'Ambulance', speed: 0.9, r: 2.2 },
+    firetruck: { label: 'Fire truck', speed: 0.7, r: 2.6 },
+    moto:      { label: 'Motorbike', speed: 1.2, r: 1.0 },
+    plane:     { label: 'Plane', speed: 1.0, r: 2.0, flight: true },
+    heli:      { label: 'Helicopter', speed: 1.0, r: 2.2, flight: true },
+    boat:      { label: 'Boat', speed: 0.8, r: 2.2 },
+    obj:       { label: 'OBJ model', speed: 1.0, r: 1.7 }
+  };
+  const MAPS = {
+    downtown:   { label: 'Downtown',   w: { tower: .14, office: .12, apartment: .12, shop: .1, church: .02, warehouse: .02, garage: .06, lot: .05, park: .05, mall: .04, houses: .06, hospital: .03, gas: .03, school: .02, fire: .01, gap: .03 } },
+    suburbs:    { label: 'Suburbs',    w: { houses: .4, shop: .07, apartment: .03, church: .02, lot: .08, park: .14, mall: .08, gas: .05, school: .04, hospital: .01, fire: .01, gap: .07 } },
+    industrial: { label: 'Industrial', w: { warehouse: .32, garage: .16, lot: .2, shop: .05, office: .05, park: .02, gas: .05, fire: .02, gap: .13 } },
+    city:       { label: 'City',       w: { tower: .08, office: .08, apartment: .08, shop: .07, church: .02, warehouse: .10, garage: .07, lot: .08, park: .08, mall: .05, houses: .15, hospital: .025, gas: .04, school: .025, fire: .015, gap: .06 } }
+  };
+  const held = {};
+  const KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight']);
+  const car = { x: 0, z: 0, h: 0, v: 0, steer: 0, lat: 0 };
+  const plane = { y: 0, vy: 0, pitch: 0, roll: 0, flaps: 0, gear: true, spoil: false };
+  const player = { mode: 'vehicle', x: 0, z: 0, h: 0, speed: 0, bob: 0 };
+  const crash = { damage: 0, cooldown: 0, shake: 0, flash: 0 };
+  let CAR_R = 1.7, vehKind = 'car';
+  const CFG = { fwd: 36, rev: 11, acc: 15, brk: 26, yaw: 0.045, maxSteer: 0.52 };
+  const race = { running: false, next: 0, start: 0, laps: 0, last: null, best: null, flash: '', flashT: -99 };
+
+  // ---------- world state ----------
+  let world = null, colliders = [], arena = null, groundTex = null, props = [], signals = [];
+  let ponds = [], parkSpots = [], helipads = [], ai = [], traffic = [], trains = [];
+  let gearMeshes = [], rotor = null, worldHalf = 700;
+  let worldSpawn = [-96, 0];
+  const carRoot = new BABYLON.TransformNode('carRoot', scene);
+  const walkRoot = new BABYLON.TransformNode('walkRoot', scene);
+  let carVisual = null, carKey = null;
+  let playerVisual = null;
+
+  function clearWorld() {
+    ai.forEach(a => a.root.dispose(false, false));
+    traffic.forEach(t => t.root.dispose(false, false));
+    ai = []; traffic = []; trains = [];
+    if (world) world.dispose(false, false);
+    world = new BABYLON.TransformNode('world', scene);
+    colliders = []; arena = null; props = []; signals = []; casters = [];
+    ponds = []; parkSpots = []; helipads = [];
+    if (groundTex) { groundTex.dispose(); groundTex = null; }
+  }
+  function refreshCasters() {
+    const carMeshes = carVisual ? carVisual.getChildMeshes() : [];
+    shadowGen.getShadowMap().renderList = casters.concat(carMeshes);
+  }
+  function addCollider(x, z, w, d, top = 1e9) {
+    colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top });
+  }
+
+  const PAL_HEX = ['#cfc8b8', '#9aa5b8', '#b98660', '#70809b', '#e2dccd', '#5f6a7d', '#a9b5c7', '#c4a484', '#8e6e5a'];
+  const CAR_HEX = ['#e5e7eb', '#1f2937', '#dc2626', '#2563eb', '#facc15', '#16a34a', '#f97316'];
+
+  // ---------- vehicle models ----------
+  function vpart(name, w, h, d, x, y, z, m, parent) {
+    const b = BABYLON.MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
+    b.position.set(x, y, z); b.material = m; b.parent = parent;
+    return b;
+  }
+  function wheel(x, y, z, parent, dia = 0.9) {
+    const w = BABYLON.MeshBuilder.CreateCylinder('wheel', { diameter: dia, height: 0.5, tessellation: 16 }, scene);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(x, y, z);
+    w.material = mat('#111318', 0.05);
+    w.parent = parent;
+    const hub = BABYLON.MeshBuilder.CreateCylinder('wheelHub', { diameter: dia * 0.42, height: 0.52, tessellation: 12 }, scene);
+    hub.rotation.z = Math.PI / 2;
+    hub.position.set(x, y, z);
+    hub.material = mat('#9ca3af', 0.7);
+    hub.parent = parent;
+  }
+  function buildVehicleModel(kind, colour) {
+    const v = new BABYLON.TransformNode('veh_' + kind, scene);
+    const glass = mat('#1b2433', 0.9), lamp = emissiveMat('#ffe9a8');
+    const body = mat(colour || '#d7263d', 0.6);
+    const white = mat('#f3f4f6', 0.4);
+    switch (kind) {
+      case 'sports': {
+        vpart('body', 1.9, 0.5, 4.4, 0, 0.75, 0, body, v);
+        vpart('cabin', 1.5, 0.45, 1.9, 0, 1.2, -0.3, glass, v);
+        vpart('spoiler', 1.8, 0.1, 0.5, 0, 1.25, -2.0, body, v);
+        for (const [x, z] of [[-0.95, 1.4], [0.95, 1.4], [-0.95, -1.4], [0.95, -1.4]]) wheel(x, 0.42, z, v);
+        break;
+      }
+      case 'van': {
+        vpart('van', 2.2, 2.4, 4.6, 0, 1.6, 0, white, v);
+        vpart('vanGlass', 2.25, 0.8, 1.2, 0, 2.2, 1.8, glass, v);
+        for (const [x, z] of [[-1.05, 1.5], [1.05, 1.5], [-1.05, -1.5], [1.05, -1.5]]) wheel(x, 0.45, z, v);
+        break;
+      }
+      case 'truck': {
+        vpart('cab', 2.4, 2.2, 2.2, 0, 1.5, 2.2, body, v);
+        vpart('windshield', 2.0, 0.9, 0.1, 0, 2.0, 3.3, glass, v);
+        vpart('chassis', 2.2, 0.4, 6.5, 0, 0.6, -0.6, mat('#2b2e35'), v);
+        vpart('cargo', 2.5, 2.8, 4.5, 0, 2.2, -1.8, mat('#e5e7eb', 0.3), v);
+        for (const z of [2.4, -0.6, -2.8]) { wheel(-1.15, 0.55, z, v, 1.1); wheel(1.15, 0.55, z, v, 1.1); }
+        break;
+      }
+      case 'bus': {
+        vpart('bus', 2.6, 3.0, 9.5, 0, 1.8, 0, mat('#f59e0b', 0.4), v);
+        vpart('windows', 2.62, 1.0, 8.4, 0, 2.5, 0, glass, v);
+        vpart('front', 2.4, 1.2, 0.1, 0, 1.0, 4.8, glass, v);
+        for (const z of [3, -2.8]) { wheel(-1.3, 0.55, z, v, 1.1); wheel(1.3, 0.55, z, v, 1.1); }
+        break;
+      }
+      case 'police': {
+        vpart('body', 1.9, 0.7, 4.2, 0, 0.85, 0, white, v);
+        vpart('stripe', 1.92, 0.2, 4.2, 0, 0.9, 0, mat('#1d4ed8', 0.3), v);
+        vpart('cabin', 1.6, 0.62, 2.1, 0, 1.5, -0.2, glass, v);
+        vpart('lightbar', 1.2, 0.2, 0.5, 0, 1.95, 0.2, emissiveMat('#3b82f6'), v);
+        for (const [x, z] of [[-1, 1.35], [1, 1.35], [-1, -1.35], [1, -1.35]]) wheel(x * 0.95, 0.45, z, v);
+        break;
+      }
+      case 'ambulance': {
+        vpart('amb', 2.3, 2.6, 5.4, 0, 1.7, 0, white, v);
+        vpart('ambStripe', 2.35, 0.4, 5.4, 0, 1.8, 0, mat('#dc2626', 0.3), v);
+        vpart('ambGlass', 2.32, 0.8, 1.0, 0, 2.3, 2.3, glass, v);
+        vpart('ambLight', 0.9, 0.25, 0.4, 0, 3.05, 0, emissiveMat('#ef4444'), v);
+        for (const [x, z] of [[-1.1, 1.8], [1.1, 1.8], [-1.1, -1.8], [1.1, -1.8]]) wheel(x, 0.45, z, v);
+        break;
+      }
+      case 'firetruck': {
+        vpart('fire', 2.6, 2.8, 7.5, 0, 1.9, -0.5, mat('#b91c1c', 0.4), v);
+        vpart('fireCab', 2.6, 2.4, 2.4, 0, 1.8, 3.4, mat('#b91c1c', 0.4), v);
+        vpart('ladder', 0.6, 0.4, 7.8, 0, 3.5, -0.5, mat('#e5e7eb', 0.3), v);
+        vpart('fireGlass', 2.1, 0.9, 0.1, 0, 2.2, 4.6, glass, v);
+        for (const z of [3.0, -1.5, -3.3]) { wheel(-1.3, 0.55, z, v, 1.1); wheel(1.3, 0.55, z, v, 1.1); }
+        break;
+      }
+      case 'moto': {
+        vpart('mBody', 0.5, 0.5, 1.6, 0, 0.6, 0, body, v);
+        vpart('mSeat', 0.4, 0.2, 0.8, 0, 0.95, -0.3, mat('#111318'), v);
+        vpart('mBar', 0.8, 0.08, 0.08, 0, 1.2, 0.6, mat('#222222'), v);
+        wheel(0, 0.4, 0.7, v, 0.8); wheel(0, 0.4, -0.7, v, 0.8);
+        break;
+      }
+      case 'plane': {
+        const fus = BABYLON.MeshBuilder.CreateCylinder('fuselage', { diameter: 1.4, height: 9, tessellation: 16 }, scene);
+        fus.rotation.x = Math.PI / 2;
+        fus.position.set(0, 1.2, 0);
+        fus.material = body;
+        fus.parent = v;
+        const nose = BABYLON.MeshBuilder.CreateSphere('nose', { diameter: 1.4 }, scene);
+        nose.position.set(0, 1.2, 4.5);
+        nose.material = body;
+        nose.parent = v;
+        vpart('cockpit', 0.9, 0.5, 1.4, 0, 1.75, 2.4, glass, v);
+        vpart('wing', 11, 0.15, 2.0, 0, 1.2, 0.6, body, v);
+        vpart('tailWing', 3.8, 0.1, 1.0, 0, 1.25, -3.8, body, v);
+        vpart('fin', 0.12, 1.8, 1.3, 0, 2.2, -3.8, mat('#dc2626', 0.4), v);
+        vpart('stripe', 0.2, 0.2, 9.2, 0.7, 1.45, 0, mat('#ffffff'), v);
+        vpart('lampN', 0.3, 0.3, 0.3, 0, 1.2, 4.9, lamp, v);
+        gearMeshes = [];
+        for (const [x, z] of [[-1.6, 0.6], [1.6, 0.6], [0, -3.2]]) {
+          const g = BABYLON.MeshBuilder.CreateCylinder('gear', { diameter: 0.7, height: 0.25, tessellation: 12 }, scene);
+          g.rotation.z = Math.PI / 2;
+          g.position.set(x, 0.35, z);
+          g.material = mat('#111318', 0.05);
+          g.parent = v;
+          gearMeshes.push(g);
+        }
+        break;
+      }
+      case 'heli': {
+        rotor = vpart('rotor', 9.5, 0.06, 0.5, 0, 3.2, 0, mat('#222222'), v);
+        vpart('heliBody', 2.0, 1.8, 3.6, 0, 2.0, 0, body, v);
+        vpart('heliGlass', 1.9, 1.0, 1.2, 0, 2.1, 1.5, glass, v);
+        vpart('tail', 0.4, 0.4, 4.5, 0, 2.2, -3.8, body, v);
+        vpart('skidL', 0.15, 0.15, 3.2, -0.9, 0.5, 0, mat('#222222'), v);
+        vpart('skidR', 0.15, 0.15, 3.2, 0.9, 0.5, 0, mat('#222222'), v);
+        break;
+      }
+      case 'boat': {
+        vpart('hull', 2.2, 0.7, 5.0, 0, 0.35, 0, body, v);
+        vpart('deck', 2.0, 0.1, 4.6, 0, 0.75, 0, mat('#d6b98c', 0.1), v);
+        vpart('boatCabin', 1.4, 0.9, 1.8, 0, 1.2, -0.6, glass, v);
+        vpart('mast', 0.1, 1.6, 0.1, 0, 2.2, 0.8, mat('#dddddd'), v);
+        break;
+      }
+      default: {
+        vpart('body', 1.9, 0.7, 4.2, 0, 0.85, 0, body, v);
+        vpart('cabin', 1.6, 0.62, 2.1, 0, 1.5, -0.2, glass, v);
+        vpart('frontBumper', 2.0, 0.18, 0.18, 0, 0.55, 2.12, mat('#374151', 0.4), v);
+        vpart('rearBumper', 2.0, 0.18, 0.18, 0, 0.55, -2.12, mat('#374151', 0.4), v);
+        vpart('lampL', 0.45, 0.18, 0.08, -0.6, 0.9, 2.12, lamp, v);
+        vpart('lampR', 0.45, 0.18, 0.08, 0.6, 0.9, 2.12, lamp, v);
+        vpart('mirrorL', 0.16, 0.16, 0.28, -1.02, 1.5, 0.45, mat('#111318'), v);
+        vpart('mirrorR', 0.16, 0.16, 0.28, 1.02, 1.5, 0.45, mat('#111318'), v);
+        for (const [x, z] of [[-1, 1.35], [1, 1.35], [-1, -1.35], [1, -1.35]]) wheel(x * 0.95, 0.45, z, v);
+      }
+    }
+    return v;
+  }
+
+  function buildPlayerModel() {
+    const v = new BABYLON.TransformNode('pedestrian', scene);
+    const skin = mat('#d6a77a', 0.1), shirt = mat('#2563eb', 0.4), trousers = mat('#1f2937', 0.2), shoes = mat('#111318', 0.05);
+    vpart('torso', 0.72, 1.05, 0.38, 0, 1.55, 0, shirt, v);
+    vpart('head', 0.48, 0.48, 0.48, 0, 2.28, 0, skin, v);
+    vpart('legL', 0.28, 0.9, 0.32, -0.21, 0.55, 0, trousers, v);
+    vpart('legR', 0.28, 0.9, 0.32, 0.21, 0.55, 0, trousers, v);
+    vpart('shoeL', 0.34, 0.18, 0.58, -0.21, 0.12, 0.12, shoes, v);
+    vpart('shoeR', 0.34, 0.18, 0.58, 0.21, 0.12, 0.12, shoes, v);
+    vpart('armL', 0.22, 0.92, 0.22, -0.48, 1.55, 0, skin, v);
+    vpart('armR', 0.22, 0.92, 0.22, 0.48, 1.55, 0, skin, v);
+    return v;
+  }
+
+  async function importOBJ(src, targetLen, flip) {
+    const res = await BABYLON.SceneLoader.ImportMeshAsync('', '', src, scene, null, '.obj');
+    const node = new BABYLON.TransformNode('objModel', scene);
+    res.meshes.forEach(m => { if (!m.parent) m.parent = node; });
+    const meshes = res.meshes.filter(m => m.getTotalVertices() > 0);
+    if (!meshes.length) throw new Error('no geometry in OBJ');
+    let mn = new V3(Infinity, Infinity, Infinity), mx = new V3(-Infinity, -Infinity, -Infinity);
+    meshes.forEach(m => {
+      m.computeWorldMatrix(true);
+      const bb = m.getBoundingInfo().boundingBox;
+      mn = V3.Minimize(mn, bb.minimumWorld);
+      mx = V3.Maximize(mx, bb.maximumWorld);
+    });
+    const size = mx.subtract(mn);
+    const s = targetLen / Math.max(size.x, size.z, 1e-4);
+    const c = mn.add(mx).scale(0.5);
+    node.scaling.setAll(s);
+    node.position.set(-c.x * s, -mn.y * s, -c.z * s);
+    node.rotation.y = flip ? Math.PI : 0;
+    return { node, w: size.x * s, h: size.y * s, d: size.z * s };
+  }
+
+  async function ensureCar() {
+    let key = game.carChoice;
+    if (key === 'obj') {
+      if (!game.carSource) key = 'car';
+      else {
+        const src = game.carSource;
+        const id = typeof src === 'string' ? src : src.name + ':' + src.size + ':' + src.lastModified;
+        key = 'obj:' + id + ':' + game.flip;
+      }
+    }
+    if (key === carKey && carVisual) return;
+    if (carVisual) { carVisual.dispose(false, false); carVisual = null; }
+    gearMeshes = [];
+    if (key.startsWith('obj:')) {
+      try {
+        carVisual = (await importOBJ(game.carSource, 4.4, game.flip)).node;
+      } catch (e) {
+        hudStatus('Could not load the OBJ model (' + e.message + '). Using the built-in car.');
+        carVisual = buildVehicleModel('car');
+        key = 'car';
+      }
+    } else {
+      carVisual = buildVehicleModel(key);
+    }
+    carVisual.parent = carRoot;
+    carKey = key;
+  }
+
+  // ---------- traffic signals & signs ----------
+  const lampOn = { R: emissiveMat('#ef4444'), Y: emissiveMat('#facc15'), G: emissiveMat('#22c55e') };
+  const lampOff = mat('#2a2d33', 0.2);
+  const CYCLE = 30;
+  function signalState(t) {
+    const p = ((t % CYCLE) + CYCLE) % CYCLE;
+    return p < 12 ? 'G' : (p < 15 ? 'Y' : 'R');
+  }
+  function addSignal(x, z, kind, parent, phase) {
+    const pole = mat('#6b7280', 0.2), dark = mat('#1f2328', 0.1);
+    if (kind === 'signal') {
+      cyl('spole', { diameter: 0.25, height: 5.6, tessellation: 8 }, x, 2.8, z, pole, parent);
+      part('arm', 2.6, 0.18, 0.18, x + 1.2, 5.6, z, pole, parent);
+      part('head', 0.7, 2.1, 0.5, x + 2.4, 4.9, z, dark, parent);
+      const lamps = [];
+      ['R', 'Y', 'G'].forEach((c, i) => {
+        const l = part('lamp' + c, 0.42, 0.42, 0.06, x + 2.4, 5.6 - i * 0.7, z + 0.28, lampOff, parent);
+        lamps.push({ c, m: l });
+      });
+      signals.push({ lamps, phase, st: '' });
+      addCollider(x, z, 0.6, 0.6, 6);
+    } else if (kind === 'stop') {
+      cyl('stpole', { diameter: 0.2, height: 2.6, tessellation: 8 }, x, 1.3, z, pole, parent);
+      const s = cyl('stop', { diameter: 0.9, height: 0.06, tessellation: 8 }, x, 2.5, z, mat('#dc2626', 0.2), parent);
+      s.rotation.x = Math.PI / 2;
+      addCollider(x, z, 0.5, 0.5, 3);
+    } else {
+      cyl('spole2', { diameter: 0.2, height: 2.6, tessellation: 8 }, x, 1.3, z, pole, parent);
+      part('speed', 0.9, 0.7, 0.08, x, 2.5, z, mat('#f8fafc', 0.2), parent);
+      addCollider(x, z, 0.5, 0.5, 3);
+    }
+  }
+  function updateSignals(now) {
+    for (const s of signals) {
+      const st = signalState(now + s.phase);
+      if (st === s.st) continue;
+      s.st = st;
+      for (const l of s.lamps) l.m.material = (l.c === st) ? lampOn[l.c] : lampOff;
+    }
+  }
+
+  // ---------- buildings ----------
+  function parkedCar(x, z, rotY, parent, rnd) {
+    const colour = CAR_HEX[Math.floor(rnd() * CAR_HEX.length)];
+    const b = part('parked', 1.9, 1.3, 4.3, x, 0.65, z, mat(colour, 0.5), parent);
+    b.rotation.y = rotY;
+    part('cabin', 1.6, 0.6, 2.2, x, 1.6, z, mat('#1b2433', 0.9), parent).rotation.y = rotY;
+    addCollider(x, z, 2.6, 4.6, 1.9);
+  }
+  function houseAt(x, z, rnd, parent) {
+    const sw = 8 + rnd() * 2, sd = 8 + rnd() * 2, h = 5.5 + rnd() * 2;
+    box('house', sw, h, sd, x, h / 2, z, facadeMat(PAL_HEX[Math.floor(rnd() * PAL_HEX.length)], sw, h), parent);
+    const roof = mat(['#5b3a29', '#3f4650', '#7a2e2e'][Math.floor(rnd() * 3)], 0.1);
+    const r = BABYLON.MeshBuilder.CreateCylinder('roof', { diameterTop: 0, diameterBottom: Math.max(sw, sd) * 1.41, height: 3.2, tessellation: 4 }, scene);
+    r.rotation.y = Math.PI / 4;
+    r.position.set(x, h + 1.6, z);
+    r.material = roof;
+    r.parent = parent;
+    part('chimney', 0.8, 2.6, 0.8, x + sw * 0.25, h + 1.8, z - sd * 0.25, mat('#8a5a4a', 0.1), parent);
+    part('door', 1.2, 2.2, 0.1, x, 1.1, z + sd / 2 + 0.05, mat('#3b2a20', 0.1), parent);
+    addCollider(x, z, sw, sd, h + 4);
+    if (rnd() < 0.7) {
+      const tr = BABYLON.MeshBuilder.CreateSphere('tree', { diameter: 3.2 }, scene);
+      tr.position.set(x - sw / 2 - 2.5, 2, z + (rnd() - 0.5) * sd);
+      tr.material = mat('#2f6b2f', 0.02);
+      tr.parent = parent;
+      addCollider(tr.position.x, tr.position.z, 1.2, 1.2, 4);
+    }
+  }
+  function buildKind(kind, x, z, w, d, rnd, parent) {
+    const hex = PAL_HEX[Math.floor(rnd() * PAL_HEX.length)];
+    const glass = mat('#2d4661', 0.9), concrete = mat('#b7b5ae', 0.05), roof = mat('#4a4f5c', 0.1), white = mat('#ece8dc', 0.2);
+    switch (kind) {
+      case 'tower': {
+        const h = 70 + rnd() * 90;
+        box('tower', w, h, d, x, h / 2, z, facadeMat('#8ca3bb', w, h), parent);
+        box('crown', w * 0.6, 6, d * 0.6, x, h + 3, z, mat('#8ca3bb', 0.6), parent);
+        part('mast', 0.3, 14, 0.3, x, h + 13, z, mat('#dddddd'), parent);
+        addCollider(x, z, w, d, h);
+        break;
+      }
+      case 'office': {
+        const h = 26 + rnd() * 30;
+        box('office', w, h, d, x, h / 2, z, facadeMat('#6f8aa6', w, h), parent);
+        part('officeTop', w + 0.6, 0.8, d + 0.6, x, h + 0.4, z, roof, parent);
+        addCollider(x, z, w, d, h);
+        break;
+      }
+      case 'apartment': {
+        const h = 18 + rnd() * 30;
+        box('apt', w, h, d, x, h / 2, z, facadeMat(hex, w, h), parent);
+        part('parapet', w + 0.4, 1, d + 0.4, x, h + 0.5, z, roof, parent);
+        addCollider(x, z, w, d, h);
+        break;
+      }
+      case 'shop': {
+        const h = 7 + rnd() * 6;
+        box('shop', w, h, d, x, h / 2, z, facadeMat(hex, w, h), parent);
+        part('awning', w + 1, 0.5, 2, x, 3.2, z + d / 2 + 0.8, mat(['#d97706', '#2563eb', '#16a34a'][Math.floor(rnd() * 3)], 0.2), parent);
+        addCollider(x, z, w, d, h);
+        break;
+      }
+      case 'mall': {
+        const mw = 22, md = 22, h = 10 + rnd() * 3;
+        box('mall', mw, h, md, x, h / 2, z, facadeMat('#e5e7eb', mw, h), parent);
+        part('mallRoof', mw + 1, 0.6, md + 1, x, h + 0.3, z, roof, parent);
+        part('canopy', mw * 0.5, 0.4, 4, x, 4.6, z + md / 2 + 2, mat('#f59e0b', 0.2), parent);
+        part('mallSign', mw * 0.6, 1.8, 0.3, x, h - 1.2, z + md / 2 + 0.2, emissiveMat('#60a5fa'), parent);
+        addCollider(x, z, mw, md, h);
+        for (let k = 0; k < 6; k++) {
+          parkedCar(x - 12 + k * 4.8, z - 14, 0, parent, rnd);
+          parkedCar(x - 12 + k * 4.8, z + 14, 0, parent, rnd);
+        }
+        break;
+      }
+      case 'church': {
+        const h = 12, nd = d * 1.2;
+        box('nave', w, h, nd, x, h / 2, z, facadeMat('#ece8dc', w, h), parent);
+        box('steeple', 5, 22, 5, x, h + 11, z - nd * 0.3, white, parent);
+        cyl('spire', { diameterTop: 0, diameterBottom: 5 * 1.41, height: 14, tessellation: 4 }, x, h + 29, z - nd * 0.3, roof, parent, Math.PI / 4);
+        addCollider(x, z, w, nd, h + 30);
+        break;
+      }
+      case 'warehouse': {
+        const h = 9;
+        box('wh', w, h, d, x, h / 2, z, facadeMat('#7d8793', w, h), parent);
+        part('whRoof', w + 0.6, 0.8, d + 0.6, x, h + 0.4, z, roof, parent);
+        addCollider(x, z, w, d, h);
+        break;
+      }
+      case 'garage': {
+        const levels = 5 + Math.floor(rnd() * 3), lh = 3.4, h = levels * lh;
+        for (let l = 0; l <= levels; l++) box('slab', w, 0.35, d, x, l * lh + 0.17, z, concrete, parent);
+        for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          box('col', 0.6, h, 0.6, x + dx * (w / 2 - 0.5), h / 2, z + dz * (d / 2 - 0.5), concrete, parent);
+        }
+        const ramp = part('ramp', 5, 0.3, d * 0.9, x + w / 2 - 3, h / 2, z, concrete, parent);
+        ramp.rotation.x = 0.08;
+        for (let l = 0; l < levels; l++) {
+          for (let k = 0; k < 6; k++) parkedCar(x - w / 2 + 3 + k * (w - 6) / 5, z + (l % 2 ? 2.5 : -2.5), 0, parent, rnd);
+        }
+        addCollider(x, z, w, d, h);
+        break;
+      }
+      case 'lot': {
+        part('asphalt', w, 0.12, d, x, 0.06, z, mat('#3a3e46', 0.02), parent);
+        for (let r = 0; r < 2; r++) {
+          for (let k = 0; k < 5; k++) {
+            const cx = x - w / 2 + 4 + k * (w - 8) / 4;
+            const cz = z + (r ? 0.1 : -0.1) * d + (r ? -1 : 1) * d * 0.22;
+            if (rnd() < 0.25) { parkSpots.push({ x: cx, z: cz }); continue; }
+            parkedCar(cx, cz, 0, parent, rnd);
+          }
+        }
+        break;
+      }
+      case 'hospital': {
+        const h = 34;
+        box('hospital', w, h, d, x, h / 2, z, facadeMat('#e8eef5', w, h), parent);
+        part('helipadBase', 14, 0.2, 14, x, h + 0.1, z, mat('#3f4a5a', 0.1), parent);
+        const hm = mat('#ffffff', 0.1);
+        part('hL', 0.8, 0.05, 6, x - 2.5, h + 0.23, z, hm, parent);
+        part('hR', 0.8, 0.05, 6, x + 2.5, h + 0.23, z, hm, parent);
+        part('hM', 5, 0.05, 0.8, x, h + 0.23, z, hm, parent);
+        addCollider(x, z, w, d, h);
+        helipads.push({ x, z, half: 7, top: h + 0.2 });
+        break;
+      }
+      case 'gas': {
+        part('gasPad', w, 0.12, d, x, 0.07, z, mat('#4b5058', 0.05), parent);
+        part('canopy', 14, 0.5, 10, x, 5.6, z, mat('#e5e7eb', 0.3), parent);
+        for (const [dx, dz] of [[-6, -4], [6, -4], [-6, 4], [6, 4]]) part('post', 0.4, 5.6, 0.4, x + dx, 2.8, z + dz, mat('#9ca3af'), parent);
+        for (const px of [-3.5, 3.5]) {
+          for (const pz of [-1.5, 1.5]) {
+            part('pump', 0.7, 1.5, 0.5, x + px, 0.75, z + pz, mat('#d1d5db', 0.3), parent);
+            part('pumpTop', 0.72, 0.2, 0.52, x + px, 1.6, z + pz, emissiveMat('#22c55e'), parent);
+            addCollider(x + px, z + pz, 0.9, 0.7, 1.6);
+          }
+        }
+        box('gasShop', 8, 4, 6, x - w / 2 + 6, 2, z - d / 2 + 5, facadeMat('#f3f4f6', 8, 4), parent);
+        addCollider(x - w / 2 + 6, z - d / 2 + 5, 8, 6, 4);
+        part('gasSignPole', 0.3, 6, 0.3, x + w / 2 - 3, 3, z - d / 2 + 2, concrete, parent);
+        part('gasSign', 2.6, 2.2, 0.3, x + w / 2 - 3, 6.6, z - d / 2 + 2, emissiveMat('#ef4444'), parent);
+        break;
+      }
+      case 'school': {
+        const h = 10;
+        box('school', w, h, d, x, h / 2, z, facadeMat('#f4d58d', w, h), parent);
+        part('flagPole', 0.2, 10, 0.2, x - w / 2 + 2, 5, z + d / 2 + 2, mat('#dddddd'), parent);
+        part('flag', 2, 1.2, 0.05, x - w / 2 + 3.2, 9, z + d / 2 + 2, emissiveMat('#dc2626'), parent);
+        addCollider(x, z, w, d, h);
+        break;
+      }
+      case 'fire': {
+        const h = 8;
+        box('fire', w, h, d, x, h / 2, z, facadeMat('#b91c1c', w, h), parent);
+        for (let k = 0; k < 2; k++) part('bay', w * 0.35, 3.6, 0.2, x - w / 4 + k * w / 2, 1.8, z + d / 2 + 0.1, mat('#7f1d1d', 0.2), parent);
+        addCollider(x, z, w, d, h);
+        break;
+      }
+    }
+  }
+
+  // ---------- highway ring road ----------
+  function ringPos(s) {
+    const L = 2 * RING_R, total = 4 * L;
+    s = ((s % total) + total) % total;
+    const seg = Math.floor(s / L), u = s - seg * L;
+    const R = RING_R;
+    if (seg === 0) return { x: -R + u, z: R, h: Math.PI / 2 };
+    if (seg === 1) return { x: R, z: R - u, h: Math.PI };
+    if (seg === 2) return { x: R - u, z: -R, h: -Math.PI / 2 };
+    return { x: -R, z: -R + u, h: 0 };
+  }
+  function buildRing() {
+    const R = RING_R, HW = 22;
+    const asph = mat('#2a2d33', 0.02), concrete = mat('#b8b8b0', 0.05), white = mat('#f8f8f2', 0.1);
+    const gantry = mat('#4b5563', 0.2), green = emissiveMat('#15803d');
+    const segs = [
+      { x: 0, z: R, horiz: true }, { x: 0, z: -R, horiz: true },
+      { x: R, z: 0, horiz: false }, { x: -R, z: 0, horiz: false }
+    ];
+    for (const s of segs) {
+      const lx = s.horiz ? 2 * R + HW : HW, lz = s.horiz ? HW : 2 * R + HW;
+      part('hwy', lx, 0.12, lz, s.x, 0.06, s.z, asph, world).receiveShadows = true;
+      for (const off of [-HW / 4, 0, HW / 4]) {
+        for (let t = -R; t < R; t += 12) {
+          if (s.horiz) part('lane', 5, 0.02, 0.25, t, 0.13, s.z + off, white, world);
+          else part('lane', 0.25, 0.02, 5, s.x + off, 0.13, t, white, world);
+        }
+      }
+      // barriers with a gap where the on-ramps join (|t| < 8)
+      for (const side of [-1, 1]) {
+        const o = side * (HW / 2 + 0.6);
+        for (const [a, b] of [[-R - 11, -8], [8, R + 11]]) {
+          const len = b - a, mid = (a + b) / 2;
+          if (s.horiz) {
+            part('barrier', len, 1.1, 0.6, mid, 0.55, s.z + o, concrete, world);
+            addCollider(mid, s.z + o, len, 0.8, 1.2);
+          } else {
+            part('barrier', 0.6, 1.1, len, s.x + o, 0.55, mid, concrete, world);
+            addCollider(s.x + o, mid, 0.8, len, 1.2);
+          }
+        }
+      }
+      for (let t = -R + 60; t < R - 60; t += 120) {
+        if (Math.abs(t) < 12) continue;
+        if (s.horiz) {
+          part('gPostA', 0.4, 6, 0.4, t, 3, s.z - HW / 2 - 0.4, gantry, world);
+          part('gPostB', 0.4, 6, 0.4, t, 3, s.z + HW / 2 + 0.4, gantry, world);
+          part('gBoard', 2.4, 1.6, HW, t, 6.8, s.z, green, world);
+        } else {
+          part('gPostA', 0.4, 6, 0.4, s.x - HW / 2 - 0.4, 3, t, gantry, world);
+          part('gPostB', 0.4, 6, 0.4, s.x + HW / 2 + 0.4, 3, t, gantry, world);
+          part('gBoard', HW, 1.6, 2.4, s.x, 6.8, t, green, world);
+        }
+      }
+    }
+    // on-ramps from the city's outer roads to the ring, at z = 0 and x = 0
+    const rl = R - HALF;
+    const ramps = [
+      { cx: -(HALF + R) / 2, cz: 0, lx: rl, lz: 10 }, { cx: (HALF + R) / 2, cz: 0, lx: rl, lz: 10 },
+      { cx: 0, cz: -(HALF + R) / 2, lx: 10, lz: rl }, { cx: 0, cz: (HALF + R) / 2, lx: 10, lz: rl }
+    ];
+    for (const r of ramps) part('ramp', r.lx, 0.12, r.lz, r.cx, 0.06, r.cz, asph, world).receiveShadows = true;
+  }
+
+  function buildTrainSystem() {
+    const rail = mat('#5b5f66', 0.7), sleeper = mat('#5b3f2c', 0.1), trainRed = mat('#b91c1c', 0.35), trainBlue = mat('#2563eb', 0.35);
+    const glass = mat('#1b2433', 0.9), stripe = emissiveMat('#facc15');
+    for (const z of [300, -300]) {
+      part('railL', 2 * HALF, 0.14, 0.16, 0, 0.18, z - 1.7, rail, world);
+      part('railR', 2 * HALF, 0.14, 0.16, 0, 0.18, z + 1.7, rail, world);
+      for (let x = -HALF; x <= HALF; x += 8) part('sleeper', 0.22, 0.12, 4.6, x, 0.12, z, sleeper, world);
+      const root = new BABYLON.TransformNode('train', scene);
+      root.parent = world;
+      const colour = z > 0 ? trainRed : trainBlue;
+      for (let i = -1; i <= 1; i++) {
+        vpart('trainCar', 8.6, 3.2, 3.2, i * 9.2, 1.9, 0, colour, root);
+        vpart('trainRoof', 7.8, 0.25, 3.0, i * 9.2, 3.62, 0, mat('#d1d5db', 0.3), root);
+        vpart('trainWindow', 6.8, 1.1, 0.08, i * 9.2, 2.25, 1.64, glass, root);
+        vpart('trainStripe', 8.7, 0.18, 0.12, i * 9.2, 1.15, 1.66, stripe, root);
+        for (const x of [i * 9.2 - 2.8, i * 9.2 + 2.8]) {
+          for (const dz of [-1.3, 1.3]) {
+            const w = cyl('trainWheel', { diameter: 1.1, height: 0.35, tessellation: 12 }, x, 0.55, dz, mat('#111318'), root);
+            w.rotation.z = Math.PI / 2;
+          }
+        }
+      }
+      trains.push({ root, x: z > 0 ? -HALF + 20 : HALF - 20, z, dir: z > 0 ? 1 : -1, speed: z > 0 ? 22 : 18 });
+    }
+  }
+
+  function updateTrains(dt) {
+    for (const t of trains) {
+      t.x += t.dir * t.speed * dt;
+      if (t.x > HALF + 24) t.x = -HALF - 24;
+      if (t.x < -HALF - 24) t.x = HALF + 24;
+      t.root.position.set(t.x, 0, t.z);
+      t.root.rotation.y = t.dir > 0 ? 0 : Math.PI;
+      if (player.mode === 'vehicle') {
+        const dx = car.x - t.x, dz = car.z - t.z;
+        if (Math.abs(dx) < 14.5 && Math.abs(dz) < 3.2) {
+          crashImpact(Math.abs(car.v - t.dir * t.speed) * 0.8 + 8, Math.sign(dx) || 1, 0);
+          car.x += Math.sign(dx || 1) * 2;
+        }
+      }
+    }
+  }
+
+  // ---------- airport zone (north side of the city) ----------
+  function buildAirportZone() {
+    const cx = (AIR.x0 + AIR.x1) / 2, cz = (AIR.z0 + AIR.z1) / 2;
+    const apron = mat('#4a4f58', 0.05), asph = mat('#3a3d46', 0.05), white = mat('#f8f8f2', 0.1);
+    part('airZone', AIR.x1 - AIR.x0, 0.3, AIR.z1 - AIR.z0, cx, 0.25, cz, apron, world).receiveShadows = true;
+    part('runway', 560, 0.1, 44, 0, 0.42, RUNWAY_Z, asph, world).receiveShadows = true;
+    for (let x = -260; x < 260; x += 40) part('rwDash', 20, 0.02, 1, x, 0.48, RUNWAY_Z, white, world);
+    for (let x = -270; x <= 270; x += 30) {
+      for (const z of [RUNWAY_Z - 23, RUNWAY_Z + 23]) part('rwLight', 1.2, 0.6, 1.2, x, 0.6, z, emissiveMat('#fde68a'), world);
+    }
+    part('taxiway', 560, 0.1, 16, 0, 0.42, RUNWAY_Z + 60, asph, world).receiveShadows = true;
+    part('terminal', 360, 12, 30, 0, 6.25, -420, facadeMat('#e5e7eb', 360, 12), world);
+    addCollider(0, -420, 360, 30, 12);
+    cyl('tower', { diameter: 6, height: 40, tessellation: 12 }, 240, 20, -430, mat('#d1d5db', 0.2), world);
+    cyl('towerCab', { diameter: 12, height: 5, tessellation: 16 }, 240, 42.5, -430, emissiveMat('#7dd3fc'), world);
+    addCollider(240, -430, 6, 6, 45);
+    for (const hx of [-200, 0, 200]) {
+      box('hangar', 80, 14, 50, hx, 7.25, -690, facadeMat('#9ca3af', 80, 14), world);
+      addCollider(hx, -690, 80, 50, 14);
+    }
+    const savedGear = gearMeshes;
+    for (const px of [-120, 80]) {
+      const p = buildVehicleModel('plane', '#e5e7eb');
+      p.parent = world;
+      p.position.set(px, 0.42, -480);
+    }
+    gearMeshes = savedGear;
+  }
+  function inAirport(x, z) {
+    return x > AIR.x0 - BLOCK / 2 && x < AIR.x1 + BLOCK / 2 && z > AIR.z0 - BLOCK / 2 && z < AIR.z1 + BLOCK / 2;
+  }
+
+  // ---------- procedural city ----------
+  function buildCity(preset, tex, size) {
+    const map = MAPS[preset] || MAPS.downtown;
+    const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: size, height: size }, scene);
+    ground.parent = world;
+    ground.receiveShadows = true;
+    if (tex) {
+      const gm = new BABYLON.StandardMaterial('satMat', scene);
+      gm.diffuseTexture = tex;
+      gm.specularColor = BABYLON.Color3.Black();
+      ground.material = gm;
+    } else {
+      ground.material = mat(preset === 'industrial' ? '#6b6f5a' : '#4d7c3a', 0.02);
+    }
+    worldHalf = RING_R + 60;
+
+    // roads: vertical lines skip the river; horizontal lines are cut by the river except at bridges
+    const asphalt = mat('#2b2e35', 0.02);
+    for (let k = 0; k <= N; k++) {
+      const off = (k - N / 2) * P;
+      if (k !== N / 2) part('roadX' + k, ROAD, 0.1, SPAN, off, 0.05, 0, asphalt, world).receiveShadows = true;
+      if (BRIDGE_Z.includes(off)) {
+        part('roadZ' + k, SPAN, 0.1, ROAD, 0, 0.06, off, asphalt, world).receiveShadows = true;
+      } else {
+        for (const [a, b] of [[-HALF, -RIVER_HALF], [RIVER_HALF, HALF]]) {
+          part('roadZ' + k, b - a, 0.1, ROAD, (a + b) / 2, 0.06, off, asphalt, world).receiveShadows = true;
+        }
+      }
+    }
+
+    // river, quays, land-vehicle walls (split around the bridges), bridges
+    const concrete = mat('#9ca3af', 0.05), deck = mat('#4b5563', 0.05);
+    part('river', RIVER_HALF * 2, 0.04, SPAN, 0, 0.12, 0, getWaterMat(), world);
+    for (const sx of [-1, 1]) part('quay', 3, 0.5, SPAN, sx * (RIVER_HALF + 1.5), 0.25, 0, concrete, world);
+    const zs = [-HALF, BRIDGE_Z[0] - 8, BRIDGE_Z[0] + 8, BRIDGE_Z[1] - 8, BRIDGE_Z[1] + 8, HALF];
+    for (let i = 0; i < zs.length; i += 2) addCollider(0, (zs[i] + zs[i + 1]) / 2, RIVER_HALF * 2, zs[i + 1] - zs[i], 0.5);
+    for (const bz of BRIDGE_Z) {
+      part('bridgeDeck', 2 * (RIVER_HALF + 4), 0.8, 16, 0, 6, bz, deck, world).receiveShadows = true;
+      for (const sx of [-1, 1]) {
+        const r = part('bridgeRamp', 26.7, 0.8, 16, sx * (RIVER_HALF + 17), 3, bz, deck, world);
+        r.rotation.z = -sx * Math.atan(6 / 26);
+      }
+      for (const px of [-60, -30, 30, 60]) cyl('pillar', { diameter: 3, height: 5.6, tessellation: 10 }, px, 2.8, bz, concrete, world);
+    }
+
+    buildRing();
+    buildAirportZone();
+    buildTrainSystem();
+
+    // city blocks
+    const rnd = rng(preset === 'suburbs' ? 21 : preset === 'industrial' ? 33 : 7);
+    const treeMat = mat('#2f6b2f', 0.02), parkMat = mat('#3f8a3f', 0.02);
+    const kinds = Object.entries(map.w).filter(([, w]) => w > 0);
+    const totalW = kinds.reduce((s, k) => s + k[1], 0);
+    const pickKind = () => {
+      let r = rnd() * totalW;
+      for (const [k, w] of kinds) { r -= w; if (r <= 0) return k; }
+      return kinds[0][0];
+    };
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        const cx = (i - (N - 1) / 2) * P, cz = (j - (N - 1) / 2) * P;
+        if (Math.abs(cx) < RIVER_HALF + BLOCK / 2) continue;      // river column
+        if (inAirport(cx, cz)) continue;                           // airport zone
+        const kind = pickKind();
+        if (kind === 'gap') continue;
+        if (kind === 'park') {
+          part('park', BLOCK - 2, 0.3, BLOCK - 2, cx, 0.15, cz, parkMat, world);
+          if (rnd() < 0.5) addPond(cx, cz, BLOCK * 0.3, world);
+          for (let t = 0; t < 6; t++) {
+            const tr = BABYLON.MeshBuilder.CreateSphere('tree', { diameter: 4 }, scene);
+            tr.position.set(cx + (rnd() - 0.5) * (BLOCK - 8), 2.6, cz + (rnd() - 0.5) * (BLOCK - 8));
+            tr.material = treeMat;
+            tr.parent = world;
+          }
+          continue;
+        }
+        if (kind === 'lot' || kind === 'garage' || kind === 'mall' || kind === 'gas' || kind === 'hospital' || kind === 'school' || kind === 'fire') {
+          if (kind === 'mall') buildKind('mall', cx, cz, 0, 0, rnd, world);
+          else buildKind(kind, cx, cz, kind === 'gas' ? 30 : BLOCK - 4, kind === 'gas' ? 30 : BLOCK - 4, rnd, world);
+          continue;
+        }
+        if (kind === 'houses') {
+          for (const [sx, sz] of [[-9, -9], [9, -9], [-9, 9], [9, 9]]) houseAt(cx + sx, cz + sz, rnd, world);
+          continue;
+        }
+        if (rnd() < 0.5) {
+          buildKind(kind, cx + (rnd() - 0.5) * 4, cz + (rnd() - 0.5) * 4, 14 + rnd() * 12, 14 + rnd() * 12, rnd, world);
+        } else {
+          for (const sx of [-9, 9]) buildKind(kind, cx + sx, cz + (rnd() - 0.5) * 6, 12, 14 + rnd() * 12, rnd, world);
+        }
+      }
+    }
+
+    // traffic signals and signs at intersections (skip the river and airport)
+    for (let i = 0; i <= N; i++) {
+      for (let j = 0; j <= N; j++) {
+        const ix = (i - N / 2) * P, iz = (j - N / 2) * P;
+        if (Math.abs(ix) < RIVER_HALF + 10 || inAirport(ix, iz)) continue;
+        const sx = rnd() < 0.5 ? -1 : 1, sz = rnd() < 0.5 ? -1 : 1;
+        const px = ix + sx * 6.6, pz = iz + sz * 6.6;
+        const r = rnd();
+        const phase = ((i + j) % 2) * 15;
+        if (r < 0.7) addSignal(px, pz, 'signal', world, phase);
+        else if (r < 0.85) addSignal(px, pz, 'stop', world, 0);
+        else addSignal(px, pz, 'speed', world, 0);
+      }
+    }
+    spawnTraffic(rnd);
+  }
+
+  function addPond(x, z, r, parent) {
+    cyl('pondRim', { diameter: (r + 1) * 2, height: 0.2, tessellation: 48 }, x, 0.2, z, mat('#9ca3af', 0.05), parent);
+    const w = BABYLON.MeshBuilder.CreateDisc('pond', { radius: r, tessellation: 48 }, scene);
+    w.rotation.x = Math.PI / 2;
+    w.position.set(x, 0.34, z);
+    w.material = getWaterMat();
+    w.parent = parent;
+    ponds.push({ x, z, r });
+  }
+
+  // ---------- AI traffic ----------
+  const TRAFFIC_KINDS = ['car', 'sports', 'van', 'truck', 'police', 'ambulance', 'car', 'car', 'bus'];
+  function spawnTraffic(rnd) {
+    // cars driving up and down the vertical streets outside the airport and river
+    for (let k = 0; k <= N; k++) {
+      const off = (k - N / 2) * P;
+      if (k === N / 2 || Math.abs(off) < 300) continue;
+      if (rnd() < 0.55) continue;
+      for (let c = 0; c < 2; c++) {
+        const kind = TRAFFIC_KINDS[Math.floor(rnd() * TRAFFIC_KINDS.length)];
+        const root = new BABYLON.TransformNode('traffic', scene);
+        root.parent = world;
+        buildVehicleModel(kind, CAR_HEX[Math.floor(rnd() * CAR_HEX.length)]).parent = root;
+        traffic.push({ root, kind: 'street', x: off + 3, z: -HALF + rnd() * SPAN, dir: rnd() < 0.5 ? 1 : -1, speed: 9 + rnd() * 8 });
+      }
+    }
+    // cars driving round the highway ring road
+    for (let c = 0; c < 10; c++) {
+      const kind = ['car', 'sports', 'truck', 'van', 'police', 'bus'][c % 6];
+      const root = new BABYLON.TransformNode('ringCar', scene);
+      root.parent = world;
+      buildVehicleModel(kind, CAR_HEX[c % CAR_HEX.length]).parent = root;
+      traffic.push({ root, kind: 'ring', s: rnd() * 8 * RING_R, speed: 24 + rnd() * 10 });
+    }
+  }
+  function updateTraffic(dt) {
+    for (const t of traffic) {
+      if (t.kind === 'street') {
+        t.z += t.dir * t.speed * dt;
+        if (t.z > HALF) t.z = -HALF;
+        if (t.z < -HALF) t.z = HALF;
+        t.root.position.set(t.x, 0, t.z);
+        t.root.rotation.y = t.dir > 0 ? 0 : Math.PI;
+      } else {
+        t.s += t.speed * dt;
+        const p = ringPos(t.s);
+        t.root.position.set(p.x, 0, p.z);
+        t.root.rotation.y = p.h;
+      }
+      // traffic pushes the player's vehicle aside
+      if (player.mode === 'vehicle' && vehKind !== 'plane' && vehKind !== 'heli' && vehKind !== 'boat') {
+        const dx = car.x - t.root.position.x, dz = car.z - t.root.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 3 && d > 1e-6) {
+          const k = (3 - d) / d;
+          car.x += dx * k; car.z += dz * k;
+          crashImpact(Math.abs(car.v) * 0.45 + 5, dx / d, dz / d);
+        }
+      }
+    }
+  }
+
+  // ---------- OpenStreetMap ----------
+  async function fetchOSM() {
+    const s = LAT - OSM_LAT_R, n = LAT + OSM_LAT_R, w = LON - OSM_LON_R, e = LON + OSM_LON_R;
+    const bb = '(' + s + ',' + w + ',' + n + ',' + e + ')';
+    const q = '[out:json][timeout:40];(' +
+      'way["building"]' + bb + ';' +
+      'way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential)$"]' + bb + ';' +
+      'node["highway"~"^(traffic_signals|stop)$"]' + bb + ';' +
+      ');out geom;';
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'data=' + encodeURIComponent(q)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  }
+  function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
+  function osmColour(t) {
+    if (t.building === 'garage' || t.building === 'parking') return '#b7b5ae';
+    if (t.building === 'industrial' || t.building === 'warehouse') return '#7d8793';
+    if (t.building === 'church' || t.building === 'cathedral') return '#ece8dc';
+    if (t.building === 'office' || t.building === 'commercial' || t.building === 'retail') return '#6f8aa6';
+    if (t.building === 'apartments' || t.building === 'residential') return '#c9a88a';
+    return PAL_HEX[Math.abs(hashStr(t.building || 'x')) % PAL_HEX.length];
+  }
+  function osmHeight(t) {
+    const hgt = parseFloat(String(t.height || '').replace(',', '.'));
+    if (!isNaN(hgt) && hgt > 0) return hgt;
+    const lv = parseFloat(t['building:levels']);
+    if (!isNaN(lv) && lv > 0) return lv * 3.3;
+    if (t.building === 'garage' || t.building === 'parking') return 14;
+    if (t.building === 'house' || t.building === 'detached') return 7;
+    if (t.building === 'office' || t.building === 'commercial') return 24;
+    return 10;
+  }
+  function buildOSM(json) {
+    const kx = 111320 * Math.cos(LAT * Math.PI / 180), kz = 110540;
+    const proj = g => g.map(p => [(p.lon - LON) * kx, (p.lat - LAT) * kz]);
+    const ROADW = { motorway: 18, trunk: 16, primary: 14, secondary: 11, tertiary: 9, residential: 7 };
+    worldHalf = Math.min(OSM_LON_R * kx, OSM_LAT_R * kz);
+    const asphalt = mat('#2b2e35', 0.02);
+    const rnd = rng(31);
+    const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: 3000, height: 3000 }, scene);
+    ground.material = mat('#5b8a45', 0.02);
+    ground.parent = world;
+    ground.receiveShadows = true;
+    let spawn = null, roadCount = 0, buildingCount = 0, signalCount = 0;
+    for (const e of (json.elements || [])) {
+      if (e.type === 'node' && e.lat !== undefined) {
+        if (signalCount < 300) {
+          const [x, z] = proj([e])[0];
+          addSignal(x, z, (e.tags && e.tags.highway === 'stop') ? 'stop' : 'signal', world, (signalCount % 2) * 15);
+          signalCount++;
+        }
+        continue;
+      }
+      if (e.type !== 'way' || !e.geometry) continue;
+      const t = e.tags || {};
+      const pts = proj(e.geometry);
+      if (t.highway && roadCount < 5000) {
+        const wdt = ROADW[t.highway] || 8;
+        for (let i = 0; i < pts.length - 1 && roadCount < 5000; i++) {
+          const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
+          const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+          if (len < 0.5) continue;
+          const r = part('road', wdt, 0.1, len + 0.3, (x0 + x1) / 2, 0.07, (z0 + z1) / 2, asphalt, world);
+          r.rotation.y = Math.atan2(dx, dz);
+          r.receiveShadows = true;
+          if (!spawn) spawn = [(x0 + x1) / 2, (z0 + z1) / 2];
+          roadCount++;
+        }
+      } else if (t.building && pts.length >= 4 && buildingCount < 3000) {
+        if (pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) pts.pop();
+        if (pts.length < 3) continue;
+        const h = osmHeight(t);
+        extrude('osm_b', pts, h, dblMat(osmColour(t)), world);
+        let mnx = Infinity, mxx = -Infinity, mnz = Infinity, mxz = -Infinity;
+        pts.forEach(([x, z]) => { mnx = Math.min(mnx, x); mxx = Math.max(mxx, x); mnz = Math.min(mnz, z); mxz = Math.max(mxz, z); });
+        colliders.push({ minX: mnx, maxX: mxx, minZ: mnz, maxZ: mxz, top: h });
+        buildingCount++;
+      }
+    }
+    return { spawn: spawn || [0, 0], buildingCount, roadCount, signalCount };
+  }
+
+  // ---------- Esri imagery ----------
+  function lonLatToTile(lat, lon, z) {
+    const n = Math.pow(2, z);
+    const x = Math.floor((lon + 180) / 360 * n);
+    const r = lat * Math.PI / 180;
+    const y = Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n);
+    return { x, y };
+  }
+  async function loadImagery() {
+    const c = lonLatToTile(LAT, LON, ZOOM), half = Math.floor(TILES / 2), S = TILES * 256;
+    const dt = new BABYLON.DynamicTexture('satTex', { width: S, height: S }, scene, false);
+    const ctx = dt.getContext();
+    const loads = [];
+    for (let i = 0; i < TILES; i++) {
+      for (let j = 0; j < TILES; j++) {
+        const tx = c.x - half + i, ty = c.y - half + j;
+        loads.push(new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => { ctx.drawImage(img, i * 256, j * 256, 256, 256); resolve(); };
+          img.onerror = () => reject(new Error('satellite tile ' + ZOOM + '/' + ty + '/' + tx + ' blocked or unavailable'));
+          img.src = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + ZOOM + '/' + ty + '/' + tx;
+        }));
+      }
+    }
+    try {
+      await Promise.all(loads);
+      dt.update();
+    } catch (e) {
+      dt.dispose();
+      throw e;
+    }
+    const mpp = 156543.03 * Math.cos(LAT * Math.PI / 180) / Math.pow(2, ZOOM);
+    return { tex: dt, size: S * mpp };
+  }
+
+  // ---------- race arena ----------
+  function buildArena() {
+    const RX = 150, RZ = 92, W = 24, Na = 180;
+    arena = { RX, RZ, W, cps: [], len: 0 };
+    const infield = BABYLON.MeshBuilder.CreateGround('infield', { width: 520, height: 380 }, scene);
+    infield.material = mat('#3c7d3c', 0.02);
+    infield.parent = world;
+    infield.receiveShadows = true;
+    const outer = [], inner = [];
+    for (let i = 0; i < Na; i++) {
+      const a = TAU * i / Na, c = Math.cos(a), s = Math.sin(a);
+      outer.push(new V3((RX + W / 2) * c, 0.08, (RZ + W / 2) * s));
+      inner.push(new V3((RX - W / 2) * c, 0.08, (RZ - W / 2) * s));
+    }
+    const track = BABYLON.MeshBuilder.CreateRibbon('track', { pathArray: [outer, inner], closePath: true, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+    track.material = mat('#3a3d46', 0.05);
+    track.parent = world;
+    let L = 0, px = RX, pz = 0;
+    for (let i = 1; i <= 720; i++) {
+      const a = TAU * i / 720, x = RX * Math.cos(a), z = RZ * Math.sin(a);
+      L += Math.hypot(x - px, z - pz); px = x; pz = z;
+    }
+    arena.len = L;
+    const red = mat('#e5484d', 0.2), white = mat('#f4f4f4', 0.2);
+    for (let i = 0; i < Na; i += 2) {
+      const a = TAU * i / Na, c = Math.cos(a), s = Math.sin(a);
+      const th = Math.atan2(-RX * s, RZ * c);
+      const m = ((i / 2) % 2) ? red : white;
+      for (const [x, z] of [[(RX + W / 2 + 0.8) * c, (RZ + W / 2 + 0.8) * s], [(RX - W / 2 - 0.8) * c, (RZ - W / 2 - 0.8) * s]]) {
+        const b = box('barrier', 0.5, 1, 3.2, x, 0.5, z, m, world);
+        b.rotation.y = th;
+      }
+    }
+    for (let k = 0; k < 6; k++) {
+      const a = TAU * k / 6, c = Math.cos(a), s = Math.sin(a);
+      const x = RX * c, z = RZ * s;
+      const g = part('gate' + k, W, 0.2, 0.6, x, 0.12, z, k === 0 ? mat('#ffffff', 0.3) : mat('#ffd60a', 0.3), world);
+      g.rotation.y = Math.atan2(-RX * s, RZ * c);
+      arena.cps.push({ x, z });
+    }
+    return arena;
+  }
+  function spawnAI() {
+    const colours = ['#2563eb', '#f59e0b', '#10b981', '#a855f7', '#ec4899'];
+    for (let k = 0; k < 5; k++) {
+      const root = new BABYLON.TransformNode('ai' + k, scene);
+      root.parent = world;
+      buildVehicleModel('car', colours[k]).parent = root;
+      ai.push({ root, prog: 0, speed: 27 + rng(99 + k)() * 9, lane: ((k % 3) - 1) * 6, gridBack: (k + 1) * 0.015 });
+    }
+    resetAI();
+  }
+  function resetAI() { ai.forEach(a => { a.prog = -a.gridBack; }); }
+  function updateAI(dt) {
+    if (!arena) return;
+    const { RX, RZ } = arena;
+    if (player.mode !== 'vehicle') return;
+    for (const a of ai) {
+      a.prog += a.speed * dt / arena.len;
+      const th = -0.35 + a.prog * TAU;
+      const rx = RX + a.lane, rz = RZ + a.lane;
+      a.root.position.set(rx * Math.cos(th), 0, rz * Math.sin(th));
+      a.root.rotation.y = Math.atan2(-RX * Math.sin(th), RZ * Math.cos(th));
+    }
+    for (const a of ai) {
+      const dx = car.x - a.root.position.x, dz = car.z - a.root.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 3.2 && d > 1e-6) {
+        const p = (3.2 - d) / d;
+        car.x += dx * p; car.z += dz * p;
+        crashImpact(Math.abs(car.v - a.speed) * 0.5 + 6, dx / d, dz / d);
+      }
+    }
+  }
+  function racePosition() {
+    const { RX, RZ } = arena;
+    const th = Math.atan2(car.z / RZ, car.x / RX);
+    let frac = (th + 0.35) / TAU;
+    frac = ((frac % 1) + 1) % 1;
+    const pp = race.laps + frac;
+    let pos = 1;
+    for (const a of ai) if (a.prog > pp) pos++;
+    return { pos, total: ai.length + 1 };
+  }
+  function updateRace(now) {
+    if (!arena) return;
+    const cp = arena.cps[race.next];
+    if (Math.hypot(car.x - cp.x, car.z - cp.z) < 16) {
+      if (race.next === 0) {
+        if (race.running) {
+          const t = now - race.start;
+          race.last = t;
+          race.best = race.best === null ? t : Math.min(race.best, t);
+          race.laps++;
+          race.flash = 'Lap ' + race.laps + ': ' + fmt(t);
+        } else {
+          race.flash = 'Timer started';
+        }
+        race.running = true;
+        race.start = now;
+      } else {
+        race.flash = 'Checkpoint ' + race.next;
+      }
+      race.flashT = now;
+      race.next = (race.next + 1) % arena.cps.length;
+    }
+  }
+  function placeArenaStart() {
+    const a = -0.35, RX = arena.RX, RZ = arena.RZ;
+    placeCar(RX * Math.cos(a), RZ * Math.sin(a), Math.atan2(-RX * Math.sin(a), RZ * Math.cos(a)));
+    resetAI();
+  }
+  function resetRace() {
+    Object.assign(race, { running: false, next: 0, start: 0, laps: 0, last: null, best: null, flash: '', flashT: -99 });
+  }
+
+  // ---------- physics helpers ----------
+  function placeCar(x, z, h) {
+    car.x = x; car.z = z; car.h = h; car.v = 0; car.steer = 0; car.lat = 0;
+    plane.y = 0; plane.vy = 0; plane.pitch = 0; plane.roll = 0; plane.flaps = 0; plane.gear = true; plane.spoil = false;
+    Object.assign(crash, { damage: 0, cooldown: 0, shake: 0, flash: 0, wrecked: false });
+  }
+  function groundHeight(x, z) {
+    for (const bz of BRIDGE_Z) {
+      if (Math.abs(z - bz) < 8) {
+        const a = Math.abs(x);
+        if (a <= RIVER_HALF + 4) return 6;
+        if (a < RIVER_HALF + 30) return 6 * (RIVER_HALF + 30 - a) / 26;
+      }
+    }
+    return 0;
+  }
+  function onWater(x, z) {
+    if (Math.abs(x) < RIVER_HALF && game.world !== 'osm' && game.world !== 'esri') return true;
+    for (const p of ponds) if (Math.hypot(x - p.x, z - p.z) < p.r) return true;
+    return false;
+  }
+  function arenaLimit() {
+    const { RX, RZ, W } = arena;
+    const ro = Math.hypot(car.x / (RX + W / 2 - 2), car.z / (RZ + W / 2 - 2));
+    if (ro > 1) { car.x /= ro; car.z /= ro; car.v *= 0.55; }
+    const ri = Math.hypot(car.x / (RX - W / 2 + 2), car.z / (RZ - W / 2 + 2));
+    if (ri > 0 && ri < 1) { car.x /= ri; car.z /= ri; car.v *= 0.55; }
+  }
+  function collideBoxes(y) {
+    for (const b of colliders) {
+      if (b.top <= y) continue;
+      const px = clamp(car.x, b.minX, b.maxX), pz = clamp(car.z, b.minZ, b.maxZ);
+      const dx = car.x - px, dz = car.z - pz;
+      const d = Math.hypot(dx, dz);
+      if (d < CAR_R) {
+        if (d > 1e-6) {
+          const p = (CAR_R - d) / d;
+          car.x += dx * p; car.z += dz * p;
+        } else {
+          const L = car.x - b.minX, R = b.maxX - car.x, U = car.z - b.minZ, D = b.maxZ - car.z;
+          const m = Math.min(L, R, U, D);
+          if (m === L) car.x = b.minX - CAR_R;
+          else if (m === R) car.x = b.maxX + CAR_R;
+          else if (m === U) car.z = b.minZ - CAR_R;
+          else car.z = b.maxZ + CAR_R;
+        }
+        crashImpact(Math.abs(car.v) * 0.65 + 4, dx / d || 0, dz / d || 0);
+      }
+    }
+  }
+  function collidePonds() {
+    if (vehKind === 'boat') return;
+    for (const p of ponds) {
+      const dx = car.x - p.x, dz = car.z - p.z, d = Math.hypot(dx, dz);
+      const lim = p.r + 1;
+      if (d < lim && d > 1e-6) {
+        const k = lim / d;
+        car.x = p.x + dx * k; car.z = p.z + dz * k;
+        crashImpact(Math.abs(car.v) * 0.45 + 3, dx / d, dz / d);
+      }
+    }
+  }
+  function updateParking(dt) {
+    if (vehKind === 'plane' || vehKind === 'heli' || vehKind === 'boat') return;
+    let best = null, bd = 2.5;
+    for (const s of parkSpots) {
+      const d = Math.hypot(car.x - s.x, car.z - s.z);
+      if (d < bd) { bd = d; best = s; }
+    }
+    if (!best || Math.abs(car.v) > 6) return;
+    const k = 1 - Math.exp(-3 * dt);
+    car.x += (best.x - car.x) * k * 0.4;
+    car.z += (best.z - car.z) * k * 0.4;
+    car.h += (Math.round(car.h / Math.PI) * Math.PI - car.h) * k * 0.5;
+    car.v *= 1 - 0.8 * k;
+    if (Math.abs(car.v) < 0.5 && bd < 1.2 && !best.done) {
+      best.done = true;
+      hudStatus('Parked in the bay');
+    }
+  }
+
+  function crashImpact(severity, nx, nz) {
+    if (crash.cooldown > 0 || crash.wrecked) return;
+    const impact = clamp(severity, 4, 42);
+    crash.damage = clamp(crash.damage + impact, 0, 100);
+    crash.cooldown = 0.32;
+    crash.shake = clamp(impact / 22, 0.12, 1);
+    crash.flash = 0.18;
+    car.v *= -0.28;
+    car.lat += (nx * 5 + nz * 2) * clamp(impact / 20, 0.25, 1.5);
+    if (crash.damage >= 100) {
+      crash.wrecked = true;
+      car.v = 0;
+      car.lat = 0;
+      hudStatus('Vehicle wrecked - press R to reset');
+    } else {
+      hudStatus('Impact ' + Math.round(impact) + ' · damage ' + Math.round(crash.damage) + '%');
+    }
+  }
+
+  function updateCrash(dt) {
+    crash.cooldown = Math.max(0, crash.cooldown - dt);
+    crash.shake = Math.max(0, crash.shake - dt * 2.5);
+    crash.flash = Math.max(0, crash.flash - dt);
+  }
+
+  function collideWalkObjects() {
+    const r = 0.45;
+    for (const b of colliders) {
+      if (b.top <= 0.1) continue;
+      const px = clamp(player.x, b.minX, b.maxX), pz = clamp(player.z, b.minZ, b.maxZ);
+      const dx = player.x - px, dz = player.z - pz, d = Math.hypot(dx, dz);
+      if (d < r) {
+        if (d > 1e-6) { player.x += dx / d * (r - d); player.z += dz / d * (r - d); }
+        else player.x = b.minX - r;
+      }
+    }
+  }
+
+  function updateWalk(dt) {
+    const turn = (held.KeyD || held.ArrowRight ? 1 : 0) - (held.KeyA || held.ArrowLeft ? 1 : 0);
+    const forward = (held.KeyW || held.ArrowUp ? 1 : 0) - (held.KeyS || held.ArrowDown ? 1 : 0);
+    const sprint = held.ShiftLeft || held.ShiftRight;
+    const targetSpeed = forward * (sprint ? 8 : 4.8);
+    player.speed += (targetSpeed - player.speed) * Math.min(1, 10 * dt);
+    player.h += turn * 2.4 * dt * (Math.abs(player.speed) > 0.2 ? 0.75 : 1);
+    player.x += Math.sin(player.h) * player.speed * dt;
+    player.z += Math.cos(player.h) * player.speed * dt;
+    player.x = clamp(player.x, -worldHalf, worldHalf);
+    player.z = clamp(player.z, -worldHalf, worldHalf);
+    collideWalkObjects();
+    player.bob += Math.abs(player.speed) * dt * 2.2;
+  }
+
+  function enterNearestVehicle() {
+    if (game.mode !== 'walk') return;
+    if (player.mode === 'walk') {
+      const d = Math.hypot(player.x - car.x, player.z - car.z);
+      if (d > 5) {
+        hudStatus('Move closer to the vehicle to enter');
+        return;
+      }
+      player.mode = 'vehicle';
+      car.v = 0;
+      hudStatus('Entered ' + VEH[vehKind].label + ' · E exits');
+    } else {
+      player.mode = 'walk';
+      player.x = car.x + Math.cos(car.h) * 2.8;
+      player.z = car.z - Math.sin(car.h) * 2.8;
+      player.h = car.h;
+      hudStatus('On foot · walk to a vehicle and press E');
+    }
+  }
+
+  // ground vehicle: speed-dependent steering, lateral tyre slip, grip, drift
+  function updateGround(dt) {
+    if (crash.wrecked) {
+      car.v *= Math.exp(-4 * dt);
+      car.lat *= Math.exp(-4 * dt);
+      return;
+    }
+    const sp = VEH[vehKind].speed;
+    const fwd = CFG.fwd * sp, acc = CFG.acc * sp, brk = CFG.brk * sp;
+    const up = held.KeyW || held.ArrowUp, down = held.KeyS || held.ArrowDown;
+    const turn = (held.KeyD || held.ArrowRight ? 1 : 0) - (held.KeyA || held.ArrowLeft ? 1 : 0);
+    const hand = held.Space;
+    let a = 0;
+    if (up) a += car.v < -0.5 ? brk : acc * clamp(1 - car.v / fwd, 0.05, 1);
+    if (down) a -= car.v > 0.5 ? brk : acc * 0.5;
+    if (hand) a -= Math.sign(car.v) * 8;
+    car.v += a * dt;
+    car.v -= (0.12 * car.v + 0.0009 * car.v * Math.abs(car.v)) * dt;
+    car.v = clamp(car.v, -CFG.rev * sp, fwd);
+    const sa = turn * CFG.maxSteer * (1 - 0.55 * clamp(Math.abs(car.v) / 40, 0, 1));
+    car.steer += (sa - car.steer) * Math.min(1, 6 * dt);
+    const yawRate = (car.v / 2.6) * Math.tan(car.steer);
+    car.h += yawRate * dt;
+    car.lat -= yawRate * car.v * 0.35 * dt;
+    const grip = vehKind === 'boat' ? 2.5 : (hand ? 1.2 : 7);
+    car.lat *= Math.exp(-grip * dt);
+    car.lat = clamp(car.lat, -18, 18);
+    car.x += (Math.sin(car.h) * car.v + Math.cos(car.h) * car.lat) * dt;
+    car.z += (Math.cos(car.h) * car.v - Math.sin(car.h) * car.lat) * dt;
+    plane.y = 0;
+  }
+
+  // helicopter: collective (W/S), forward tilt (Up/Down), yaw (A/D), helipad landing
+  function updateHeli(dt) {
+    const col = (held.KeyW ? 1 : 0) - (held.KeyS ? 1 : 0);
+    const pit = (held.ArrowUp ? 1 : 0) - (held.ArrowDown ? 1 : 0);
+    const yaw = (held.KeyD ? 1 : 0) - (held.KeyA ? 1 : 0);
+    plane.pitch += (-pit * 0.3 - plane.pitch) * Math.min(1, 3 * dt);
+    plane.roll += (yaw * 0.25 - plane.roll) * Math.min(1, 3 * dt);
+    car.v = clamp(car.v + (pit * 12 - car.v * 0.25) * dt, -15, 60);
+    car.h += yaw * 1.6 * dt * clamp(Math.abs(car.v) / 5 + 0.4, 0, 1);
+    plane.vy += (col * 9 - plane.vy) * Math.min(1, 2 * dt);
+    plane.y += plane.vy * dt;
+    let floorY = 0;
+    for (const p of helipads) if (Math.abs(car.x - p.x) < p.half && Math.abs(car.z - p.z) < p.half) floorY = Math.max(floorY, p.top);
+    if (plane.y <= floorY) {
+      plane.y = floorY;
+      plane.vy = Math.max(0, plane.vy);
+      if (floorY > 0 && Math.abs(car.v) < 2) hudStatus('Landed on the helipad');
+    }
+    if (plane.y > 500) { plane.y = 500; plane.vy = Math.min(0, plane.vy); }
+    car.x += Math.sin(car.h) * car.v * dt;
+    car.z += Math.cos(car.h) * car.v * dt;
+  }
+
+  // fixed-wing: thrust, drag, flaps, gear, spoilers, ailerons (A/D), rudder (Q/E), stall, touchdown
+  function updatePlane(dt) {
+    const thr = (held.KeyW ? 1 : 0) - (held.KeyS ? 1 : 0);
+    const pit = (held.ArrowUp ? 1 : 0) - (held.ArrowDown ? 1 : 0);
+    const ail = (held.KeyD ? 1 : 0) - (held.KeyA ? 1 : 0);
+    const rud = (held.KeyE ? 1 : 0) - (held.KeyQ ? 1 : 0);
+    const STALL = 18 - 3 * plane.flaps;
+    let drag = 0.0006 * car.v * car.v + 0.02 * car.v;
+    drag += plane.flaps * 0.0008 * car.v * car.v;
+    if (plane.gear) drag += 0.0012 * car.v * car.v;
+    if (plane.spoil) drag += 0.0035 * car.v * car.v;
+    car.v = clamp(car.v + thr * 12 * dt - drag * dt, 0, 90);
+    plane.pitch += pit * 0.9 * dt;
+    if (!pit) plane.pitch *= Math.max(0, 1 - 1.5 * dt);
+    plane.pitch = clamp(plane.pitch, -0.6, 0.6);
+    plane.roll += (ail * 0.6 - plane.roll) * Math.min(1, 3 * dt);
+    const speedK = clamp(car.v / 25, 0, 1);
+    car.h += (Math.sin(plane.roll) * 0.45 + rud * 0.6) * speedK * dt;
+    const liftMul = (1 + 0.25 * plane.flaps) * (plane.spoil ? 0.4 : 1);
+    const lift = clamp((car.v - STALL) / 25, 0, 1) * liftMul;
+    if (car.v < STALL * 0.8 && plane.pitch > 0.2) plane.pitch -= dt * 0.8;
+    const vyT = car.v * Math.sin(plane.pitch) * 0.9 + lift * 2.5 * Math.cos(plane.pitch) - (plane.spoil ? 0.02 * car.v : 0);
+    plane.vy += (vyT - plane.vy) * Math.min(1, 1.5 * dt) - (1 - clamp(lift, 0, 1)) * 1.5 * dt;
+    plane.y += plane.vy * dt;
+    if (plane.y <= 0) {
+      if (plane.vy < -1) {
+        if (!plane.gear) { car.v *= 0.6; hudStatus('Belly landing: gear was up'); }
+        else if (plane.vy < -6) { car.v *= 0.8; hudStatus('Hard landing'); }
+      }
+      plane.y = 0;
+      if (plane.vy < 0) plane.vy = 0;
+      if (plane.spoil) car.v *= 0.97;
+    }
+    if (plane.y > 400) { plane.y = 400; plane.vy = Math.min(0, plane.vy); }
+    const hs = car.v * Math.cos(plane.pitch);
+    car.x += Math.sin(car.h) * hs * dt;
+    car.z += Math.cos(car.h) * hs * dt;
+  }
+
+  function updateCar(dt) {
+    if (vehKind === 'heli') {
+      updateHeli(dt);
+      car.x = clamp(car.x, -worldHalf, worldHalf);
+      car.z = clamp(car.z, -worldHalf, worldHalf);
+      collideBoxes(plane.y);
+      return;
+    }
+    if (vehKind === 'plane') {
+      updatePlane(dt);
+      car.x = clamp(car.x, -worldHalf, worldHalf);
+      car.z = clamp(car.z, -worldHalf, worldHalf);
+      collideBoxes(plane.y);
+      return;
+    }
+    const px0 = car.x, pz0 = car.z;
+    updateGround(dt);
+    if (vehKind === 'boat' && !onWater(car.x, car.z)) { car.x = px0; car.z = pz0; car.v *= 0.3; car.lat *= 0.3; }
+    if (game.mode === 'race' && arena) arenaLimit();
+    else {
+      car.x = clamp(car.x, -worldHalf, worldHalf);
+      car.z = clamp(car.z, -worldHalf, worldHalf);
+    }
+    if (vehKind !== 'boat') collideBoxes(groundHeight(car.x, car.z));
+    collidePonds();
+    updateParking(dt);
+  }
+
+  // ---------- camera & HUD ----------
+  function updateCamera(dt) {
+    const activeX = player.mode === 'walk' ? player.x : car.x;
+    const activeZ = player.mode === 'walk' ? player.z : car.z;
+    const activeH = player.mode === 'walk' ? player.h : car.h;
+    const fx = Math.sin(activeH), fz = Math.cos(activeH);
+    if (player.mode === 'walk') {
+      const desired = new V3(activeX - fx * 7, 5.2 + Math.sin(player.bob) * 0.04, activeZ - fz * 7);
+      const target = new V3(activeX + fx * 2, 1.45, activeZ + fz * 2);
+      const k = 1 - Math.exp(-8 * dt);
+      cam.position = V3.Lerp(cam.position, desired, k);
+      cam.setTarget(target);
+      sun.position = new V3(activeX - sunDir.x * 150, 150 - sunDir.y * 150, activeZ - sunDir.z * 150);
+      rainNode.position.set(activeX, 0, activeZ);
+      return;
+    }
+    const flying = vehKind === 'plane' || vehKind === 'heli';
+    const alt = flying ? plane.y : (vehKind === 'boat' ? 0.3 : groundHeight(activeX, activeZ));
+    let desired, target, rate;
+    if (game.cam === 'top') {
+      desired = new V3(activeX, alt + 45, activeZ - 0.01);
+      target = new V3(activeX, alt, activeZ);
+      rate = 5;
+    } else if (game.cam === 'far') {
+      desired = new V3(activeX - fx * 18, alt + 7, activeZ - fz * 18);
+      target = new V3(activeX + fx * 4, alt + 1.5, activeZ + fz * 4);
+      rate = 5;
+    } else if (game.cam === 'hood') {
+      desired = new V3(activeX + fx * 0.4, alt + 1.55, activeZ + fz * 0.4);
+      target = new V3(activeX + fx * 20, alt + 1.2, activeZ + fz * 20);
+      rate = 30;
+    } else if (flying) {
+      desired = new V3(activeX - fx * 16, alt + 5, activeZ - fz * 16);
+      target = new V3(activeX + fx * 6, alt, activeZ + fz * 6);
+      rate = 6;
+    } else {
+      const dist = 8 + Math.min(4, Math.abs(car.v) / 12);
+      desired = new V3(activeX - fx * dist, alt + 3.6, activeZ - fz * dist);
+      target = new V3(activeX + fx * 3, alt + 1.2, activeZ + fz * 3);
+      rate = 7;
+    }
+    const k = 1 - Math.exp(-rate * dt);
+    cam.position = V3.Lerp(cam.position, desired, k);
+    if (crash.shake > 0) {
+      const s = crash.shake * 0.22;
+      cam.position.addInPlace(new V3((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s));
+    }
+    cam.setTarget(target);
+    sun.position = new V3(activeX - sunDir.x * 150, alt + 150 - sunDir.y * 150, activeZ - sunDir.z * 150);
+    rainNode.position.set(activeX, 0, activeZ);
+  }
+
+  const MAP_NAMES = { downtown: 'Downtown', suburbs: 'Suburbs', industrial: 'Industrial', city: 'City', osm: 'OpenStreetMap', esri: 'Esri satellite' };
+  function updateHUD(now) {
+    $('spd').textContent = Math.round(Math.abs(player.mode === 'walk' ? player.speed : car.v) * 3.6);
+    if (vehKind === 'plane') {
+      $('alt').textContent = 'Altitude ' + Math.round(plane.y) + ' m · pitch ' + Math.round(plane.pitch * 57.3) + '° · flaps ' + plane.flaps + ' · gear ' + (plane.gear ? 'down' : 'up') + ' · spoilers ' + (plane.spoil ? 'out' : 'in');
+    } else if (vehKind === 'heli') {
+      $('alt').textContent = 'Altitude ' + Math.round(plane.y) + ' m';
+    } else {
+      $('alt').textContent = '';
+    }
+    if (game.mode === 'race' && arena) {
+      const p = racePosition();
+      $('mode').textContent = 'Race arena · lap ' + (race.laps + 1) + ' · P' + p.pos + '/' + p.total;
+      const cur = race.running ? fmt(now - race.start) : '--:--.--';
+      $('times').textContent = 'Current  ' + cur + '\nLast     ' + (race.last !== null ? fmt(race.last) : '--') + '\nBest     ' + (race.best !== null ? fmt(race.best) : '--');
+    } else {
+      const modeLabel = game.mode === 'walk' ? (player.mode === 'walk' ? 'Walk mode · on foot' : 'Walk mode · in ' + VEH[vehKind].label) : 'Open world';
+      $('mode').textContent = modeLabel + ' · ' + (MAP_NAMES[game.world] || 'Downtown') + (props.length ? ' · props ' + props.length : '');
+      $('times').textContent = '';
+    }
+    if (game.mode !== 'race' && game.mode === 'walk' && player.mode === 'vehicle') {
+      $('times').textContent = 'Vehicle damage  ' + Math.round(crash.damage) + '%';
+    }
+    $('flash').textContent = (now - race.flashT < 2.5) ? race.flash : '';
+    $('keysHelp').textContent = game.mode === 'walk'
+      ? (player.mode === 'walk'
+        ? 'Walk: WASD / arrows · Shift sprint · E enter vehicle · C camera · R reset · Esc menu'
+        : 'Drive: WASD / arrows · Space handbrake · E exit · C camera · R reset · Esc menu')
+      : vehKind === 'plane'
+      ? 'Plane: W/S throttle · Up/Down pitch · A/D ailerons · Q/E rudder · F flaps · G gear · B spoilers · C camera · R reset · Esc menu'
+      : (vehKind === 'heli'
+        ? 'Helicopter: W/S climb · Up/Down forward/back · A/D turn · C camera · R reset · Esc menu'
+        : 'Drive: WASD / arrows · Space handbrake · C camera · R reset · T time · Y weather · Esc menu');
+  }
+
+  // ---------- start / menu ----------
+  async function startGame() {
+    const btn = $('start');
+    btn.disabled = true;
+    setMsg('Preparing…');
+    try {
+      if (game.carChoice === 'obj' && !game.carSource) {
+        setMsg('Pick an OBJ file or enter a URL first. Using the car for now.');
+        game.carChoice = 'car';
+        syncCarButtons();
+      }
+      if (game.carChoice === 'boat' && (game.mode === 'race' || game.world === 'osm' || game.world === 'esri')) {
+        setMsg('Boats need a city map with a river in open world. Using a car.');
+        game.carChoice = 'car';
+        syncCarButtons();
+      }
+      if (game.mode === 'race' && (game.carChoice === 'plane' || game.carChoice === 'heli')) {
+        setMsg('Planes and helicopters fly in open world only. Using a car for the race.');
+        game.carChoice = 'car';
+        syncCarButtons();
+      }
+      if (game.mode === 'walk' && (game.carChoice === 'plane' || game.carChoice === 'heli' || game.carChoice === 'boat')) {
+        setMsg('Walk mode uses a road vehicle. Using a car.');
+        game.carChoice = 'car';
+        syncCarButtons();
+      }
+      await ensureCar();
+      if (!playerVisual) {
+        playerVisual = buildPlayerModel();
+        playerVisual.parent = walkRoot;
+      }
+      vehKind = carKey.startsWith('obj:') ? 'obj' : carKey;
+      CAR_R = VEH[vehKind] ? VEH[vehKind].r : 1.7;
+      clearWorld();
+      hudStatus('');
+
+      if (game.mode === 'race') {
+        player.mode = 'vehicle';
+        buildArena();
+        spawnAI();
+        resetRace();
+        placeArenaStart();
+      } else {
+        let spawn = [-96, 0, 0];
+        if (game.world === 'osm') {
+          setMsg('Downloading OpenStreetMap data…');
+          try {
+            const info = buildOSM(await fetchOSM());
+            spawn = [info.spawn[0], info.spawn[1], 0];
+            hudStatus('OSM: ' + info.buildingCount + ' buildings, ' + info.roadCount + ' road segments, ' + info.signalCount + ' traffic controls.');
+          } catch (e) {
+            clearWorld();
+            hudStatus('OpenStreetMap unavailable (' + e.message + '). Using Downtown instead.');
+            buildCity('downtown', null, 4000);
+          }
+        } else if (game.world === 'esri') {
+          setMsg('Loading Esri satellite tiles…');
+          let tex = null, size = 4000;
+          try {
+            const r = await loadImagery();
+            tex = r.tex; size = r.size;
+          } catch (e) {
+            hudStatus(e.message + '. Using generated ground instead.');
+          }
+          groundTex = tex;
+          buildCity('downtown', tex, size);
+        } else {
+          buildCity(game.world, null, 4000);
+        }
+        if (game.carChoice === 'plane' || game.carChoice === 'heli') spawn = [-240, RUNWAY_Z, Math.PI / 2];
+        if (game.carChoice === 'boat') spawn = [0, 0, 0];
+        worldSpawn = [spawn[0], spawn[1]];
+        resetRace();
+        placeCar(spawn[0], spawn[1], spawn[2]);
+        if (game.mode === 'walk') {
+          player.mode = 'walk';
+          player.x = spawn[0];
+          player.z = spawn[1];
+          player.h = spawn[2];
+          player.speed = 0;
+          car.x = spawn[0] + 5;
+          car.z = spawn[1];
+          car.h = spawn[2];
+        } else {
+          player.mode = 'vehicle';
+        }
+      }
+      refreshCasters();
+      applyEnv();
+      game.running = true;
+      game.paused = false;
+      $('menu').style.display = 'none';
+      setMsg('');
+    } catch (e) {
+      setMsg('Could not start: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      $('resume').style.display = game.running ? 'block' : 'none';
+    }
+  }
+  function showMenu() {
+    if (game.running) game.paused = true;
+    $('menu').style.display = 'flex';
+    $('resume').style.display = game.running ? 'block' : 'none';
+  }
+  function hideMenu() {
+    if (!game.running) return;
+    game.paused = false;
+    $('menu').style.display = 'none';
+  }
+  function resetCar() {
+    if (!game.running) return;
+    if (game.mode === 'race' && arena) { placeArenaStart(); resetRace(); }
+    else if (vehKind === 'plane' || vehKind === 'heli') placeCar(-240, RUNWAY_Z, Math.PI / 2);
+    else {
+      placeCar(worldSpawn[0], worldSpawn[1], 0);
+      if (game.mode === 'walk') {
+        player.mode = 'walk';
+        player.x = worldSpawn[0];
+        player.z = worldSpawn[1];
+        player.h = 0;
+        player.speed = 0;
+        car.x = worldSpawn[0] + 5;
+        car.z = worldSpawn[1];
+        car.h = 0;
+      }
+    }
+  }
+  function cycleTime() {
+    const order = ['day', 'sunset', 'night'];
+    env.time = order[(order.indexOf(env.time) + 1) % order.length];
+    syncEnvButtons();
+    if (game.running) applyEnv();
+  }
+  function cycleWeather() {
+    const order = ['clear', 'cloudy', 'rain', 'fog'];
+    env.weather = order[(order.indexOf(env.weather) + 1) % order.length];
+    syncEnvButtons();
+    if (game.running) applyEnv();
+  }
+  function syncEnvButtons() {
+    document.querySelectorAll('[data-key="time"] button').forEach(b => b.classList.toggle('on', b.dataset.v === env.time));
+    document.querySelectorAll('[data-key="weather"] button').forEach(b => b.classList.toggle('on', b.dataset.v === env.weather));
+    $('btnTime').textContent = 'Time: ' + TIMES[env.time].label;
+    $('btnWeather').textContent = 'Weather: ' + WEATHERS[env.weather].label;
+  }
+  function syncCarButtons() {
+    document.querySelectorAll('[data-key="carChoice"] button').forEach(b => b.classList.toggle('on', b.dataset.v === game.carChoice));
+    refreshMenu();
+  }
+  function refreshMenu() {
+    $('mapBox').style.display = game.mode === 'race' ? 'none' : 'block';
+    $('objBox').style.display = game.carChoice === 'obj' ? 'block' : 'none';
+  }
+  async function dropProp() {
+    if (!game.running) { hudStatus('Start a game first.'); return; }
+    if (!game.carSource) { hudStatus('Choose an OBJ file or URL in the menu first.'); return; }
+    if (props.length >= 40) { hudStatus('Prop limit reached.'); return; }
+    try {
+      const r = await importOBJ(game.carSource, 3.2, false);
+      const px = car.x + Math.sin(car.h) * 9, pz = car.z + Math.cos(car.h) * 9;
+      r.node.parent = world;
+      r.node.position.x += px;
+      r.node.position.z += pz;
+      addCollider(px, pz, Math.max(r.w, r.d), Math.max(r.w, r.d), r.h);
+      props.push(r.node);
+      hudStatus('Dropped an OBJ prop ahead of the vehicle.');
+    } catch (e) {
+      hudStatus('OBJ failed to load: ' + e.message);
+    }
+  }
+
+  // ---------- menu wiring ----------
+  document.querySelectorAll('[data-group]').forEach(g => {
+    g.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      const key = g.dataset.key;
+      if (key === 'time' || key === 'weather') {
+        env[key] = b.dataset.v;
+        syncEnvButtons();
+        if (game.running) applyEnv();
+      } else {
+        game[key] = b.dataset.v;
+      }
+      refreshMenu();
+    });
+  });
+  $('objUrl').addEventListener('change', e => {
+    const v = e.target.value.trim();
+    if (v) { game.carSource = v; game.carChoice = 'obj'; syncCarButtons(); }
+  });
+  $('objFile').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (f) { game.carSource = f; game.carChoice = 'obj'; syncCarButtons(); }
+  });
+  $('flip').addEventListener('change', e => { game.flip = e.target.checked; });
+  $('start').addEventListener('click', startGame);
+  $('resume').addEventListener('click', hideMenu);
+  $('btnMenu').addEventListener('click', showMenu);
+  $('btnProp').addEventListener('click', dropProp);
+  $('btnTime').addEventListener('click', cycleTime);
+  $('btnWeather').addEventListener('click', cycleWeather);
+
+  // ---------- keyboard ----------
+  addEventListener('keydown', e => {
+    if (e.target.matches && e.target.matches('input')) return;
+    if (KEYS.has(e.code)) {
+      if (!(e.target.matches && e.target.matches('button') && e.code === 'Space')) {
+        held[e.code] = true;
+        e.preventDefault();
+      }
+    }
+    if (e.repeat) return;
+    if (e.code === 'KeyC') {
+      const views = ['chase', 'far', 'top', 'hood'];
+      game.cam = views[(views.indexOf(game.cam) + 1) % views.length];
+    }
+    if (vehKind === 'plane') {
+      if (e.code === 'KeyF') { plane.flaps = (plane.flaps + 1) % 3; hudStatus('Flaps ' + plane.flaps + ' of 2'); }
+      if (e.code === 'KeyG') { plane.gear = !plane.gear; hudStatus('Landing gear ' + (plane.gear ? 'down' : 'up')); }
+      if (e.code === 'KeyB') { plane.spoil = !plane.spoil; hudStatus('Spoilers ' + (plane.spoil ? 'out' : 'in')); }
+    }
+    if (e.code === 'KeyR') resetCar();
+    if (e.code === 'KeyE' && game.mode === 'walk') enterNearestVehicle();
+    if (e.code === 'KeyT') cycleTime();
+    if (e.code === 'KeyY') cycleWeather();
+    if (e.code === 'Escape') {
+      if ($('menu').style.display === 'flex') hideMenu(); else showMenu();
+    }
+  });
+  addEventListener('keyup', e => { delete held[e.code]; });
+  addEventListener('blur', () => { for (const k in held) delete held[k]; });
+
+  // ---------- loop ----------
+  refreshMenu();
+  syncEnvButtons();
+  syncCarButtons();
+  hudStatus('Choose a mode and press Start.');
+  applyEnv();
+  let last = performance.now();
+  engine.runRenderLoop(() => {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const t = now / 1000;
+    if (game.running && !game.paused) {
+      updateCrash(dt);
+      if (game.mode === 'walk' && player.mode === 'walk') updateWalk(dt);
+      else updateCar(dt);
+      if (game.mode === 'race' && arena) {
+        updateAI(dt);
+        updateRace(t);
+      }
+      updateTrains(dt);
+      updateTraffic(dt);
+      updateSignals(t);
+      updateCamera(dt);
+      const flying = vehKind === 'plane' || vehKind === 'heli';
+      const gy = flying ? plane.y : (vehKind === 'boat' ? 0.3 : groundHeight(car.x, car.z));
+      carRoot.position.set(car.x, gy, car.z);
+      carRoot.rotation.y = car.h;
+      carRoot.rotation.x = flying ? -plane.pitch : 0;
+      carRoot.rotation.z = vehKind === 'plane' ? -plane.roll : 0;
+      walkRoot.position.set(player.x, 0, player.z);
+      walkRoot.rotation.y = player.h;
+      carRoot.setEnabled(true);
+      walkRoot.setEnabled(game.mode === 'walk' && player.mode === 'walk');
+      if (rotor && !rotor.isDisposed()) rotor.rotation.y += dt * 40;
+      for (const g of gearMeshes) if (!g.isDisposed()) g.setEnabled(vehKind === 'plane' && plane.gear);
+      updateHUD(t);
+    }
+    scene.render();
+  });
+  addEventListener('resize', () => engine.resize());
+})();
+</script>
+</body>
+</html>
