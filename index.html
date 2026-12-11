@@ -152,16 +152,15 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         <button data-v="ambulance">Ambulance</button>
         <button data-v="firetruck">Fire truck</button>
         <button data-v="moto">Motorbike</button>
-        <button data-v="plane">Plane</button>
+        <button data-v="plane">Boeing 737</button>
         <button data-v="heli">Helicopter</button>
         <button data-v="boat">Boat</button>
         <button data-v="realcar">OBJ SUV</button>
         <button data-v="objbus">OBJ bus</button>
         <button data-v="objtrain">OBJ train</button>
-        <button data-v="saab340">Saab 340</button>
         <button data-v="obj">OBJ model</button>
       </div>
-      <p class="dim small" id="planeNote">Plane/Saab 340: W/S throttle, Up/Down pitch, A/D ailerons, Q/E rudder, F flaps, G landing gear, B spoilers. Helicopter: W/S climb, Up/Down movement, A/D turn. Boat: sails the river and ponds. C cycles cameras.</p>
+      <p class="dim small" id="planeNote">Boeing 737: W/S throttle, Up/Down pitch, A/D ailerons, Q/E rudder, F flaps, G landing gear, B spoilers. Helicopter: W/S climb, Up/Down movement, A/D turn. Boat: sails the river and ponds. C cycles cameras.</p>
       <div id="objBox" style="display:none">
         <input type="text" id="objUrl" placeholder="https://example.com/vehicle.obj" />
         <input type="file" id="objFile" accept=".obj" />
@@ -456,11 +455,14 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
       cockpit: { forward: 3.4, height: 1.8, side: -0.45 },
       r: 2.8
     },
-    saab340: {
-      url: 'https://raw.githubusercontent.com/milottc/newsky/main/assets/models/saab340.obj',
-      targetLen: 14,
-      cockpit: { forward: 5.5, height: 3.1, side: 0 },
-      r: 2.4,
+    plane: {
+      url: 'https://raw.githubusercontent.com/Vyrtuoz/Tacview/master/3D%20Models/Data/Meshes/FixedWing.B737-MAX-8.obj',
+      targetLen: 38.6,
+      cockpit: { forward: 8.5, height: 3.1, side: -0.35 },
+      material: '#cbd5e1',
+      specular: 0.7,
+      overrideMaterial: true,
+      r: 3.2,
       flight: true
     }
   };
@@ -474,13 +476,12 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     ambulance: { label: 'Ambulance', speed: 0.9, r: 2.2 },
     firetruck: { label: 'Fire truck', speed: 0.7, r: 2.6 },
     moto:      { label: 'Motorbike', speed: 1.2, r: 1.0 },
-    plane:     { label: 'Plane', speed: 1.0, r: 2.0, flight: true },
+    plane:     { label: 'Boeing 737', speed: 1.0, r: 3.2, flight: true },
     heli:      { label: 'Helicopter', speed: 1.0, r: 2.2, flight: true },
     boat:      { label: 'Boat', speed: 0.8, r: 2.2 },
     realcar:   { label: 'OBJ SUV', speed: 1.0, r: 1.8 },
     objbus:    { label: 'OBJ bus', speed: 0.6, r: 3 },
     objtrain:  { label: 'OBJ train', speed: 0.65, r: 2.8 },
-    saab340:   { label: 'Saab 340', speed: 1.0, r: 2.4, flight: true },
     obj:       { label: 'OBJ model', speed: 1.0, r: 1.7 }
   };
   const MAPS = {
@@ -497,7 +498,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   const player = { mode: 'vehicle', x: 0, z: 0, h: 0, speed: 0, bob: 0 };
   const crash = { damage: 0, cooldown: 0, shake: 0, flash: 0 };
   let CAR_R = 1.7, vehKind = 'car';
-  const isPlaneVehicle = () => vehKind === 'plane' || vehKind === 'saab340';
+  const isPlaneVehicle = () => vehKind === 'plane';
   const CFG = { fwd: 36, rev: 11, acc: 15, brk: 26, yaw: 0.045, maxSteer: 0.52 };
   const race = { running: false, next: 0, start: 0, laps: 0, last: null, best: null, flash: '', flashT: -99 };
 
@@ -508,7 +509,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   let worldSpawn = [-96, 0];
   const carRoot = new BABYLON.TransformNode('carRoot', scene);
   const walkRoot = new BABYLON.TransformNode('walkRoot', scene);
-  let carVisual = null, carKey = null;
+  let carVisual = null, cockpitVisual = null, carKey = null;
   let playerVisual = null;
 
   function clearWorld() {
@@ -523,7 +524,8 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   }
   function refreshCasters() {
     const carMeshes = carVisual ? carVisual.getChildMeshes() : [];
-    shadowGen.getShadowMap().renderList = casters.concat(carMeshes);
+    const cockpitMeshes = cockpitVisual ? cockpitVisual.getChildMeshes() : [];
+    shadowGen.getShadowMap().renderList = casters.concat(carMeshes, cockpitMeshes);
   }
   function addCollider(x, z, w, d, top = 1e9) {
     colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top });
@@ -705,18 +707,21 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     return { root, torso, head, leftArm, rightArm, leftLeg, rightLeg };
   }
 
-  async function importOBJ(src, targetLen, flip, rotationY = 0) {
+  async function importOBJ(src, targetLen, flip, rotationY = 0, preset = null) {
     const res = await BABYLON.SceneLoader.ImportMeshAsync('', '', src, scene, null, '.obj');
     const node = new BABYLON.TransformNode('objModel', scene);
     res.meshes.forEach(m => { if (!m.parent) m.parent = node; });
     const meshes = res.meshes.filter(m => m.getTotalVertices() > 0);
     if (!meshes.length) throw new Error('no geometry in OBJ');
+    const fallbackMaterial = preset && preset.material ? mat(preset.material, preset.specular || 0.2) : null;
     let mn = new V3(Infinity, Infinity, Infinity), mx = new V3(-Infinity, -Infinity, -Infinity);
     meshes.forEach(m => {
       m.computeWorldMatrix(true);
       const bb = m.getBoundingInfo().boundingBox;
       mn = V3.Minimize(mn, bb.minimumWorld);
       mx = V3.Maximize(mx, bb.maximumWorld);
+      m.receiveShadows = true;
+      if (fallbackMaterial && (preset.overrideMaterial || !m.material)) m.material = fallbackMaterial;
     });
     const size = mx.subtract(mn);
     const s = targetLen / Math.max(size.x, size.z, 1e-4);
@@ -724,7 +729,86 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     node.scaling.setAll(s);
     node.position.set(-c.x * s, -mn.y * s, -c.z * s);
     node.rotation.y = (flip ? Math.PI : 0) + rotationY;
+    node.getChildMeshes().forEach(mesh => {
+      mesh.receiveShadows = true;
+      if (mesh.material) {
+        mesh.material.backFaceCulling = false;
+        mesh.material.specularPower = 24;
+      }
+    });
     return { node, w: size.x * s, h: size.y * s, d: size.z * s };
+  }
+
+  async function importB737Cockpit() {
+    const base = 'https://raw.githubusercontent.com/TheOriginalBabu/YesAviation-Boeing-7/master/objects/';
+    const components = ['738_cockpit_main.obj', '738_cockpit_floor.obj', '738_cockpit_pdstl.obj', '738_cockpit_seats.obj', '738_cockpit_ovhd1.obj', '738_cockpit_ovhd2.obj'];
+    const responses = await Promise.all(components.map(name => fetch(base + name)));
+    for (const response of responses) {
+      if (!response.ok) throw new Error('737 cockpit component failed (' + response.status + ')');
+    }
+    const source = (await Promise.all(responses.map(response => response.text()))).join('\n');
+    const lines = source.split(/\r?\n/);
+    const output = ['# Converted from 737 X-Plane OBJ geometry', 'o Boeing_737_Cockpit'];
+    let vertexOffset = 0;
+    let vertices = 0;
+    let faces = 0;
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      if (trimmed.startsWith('VT ')) {
+        const values = trimmed.split(/\s+/).slice(1).map(Number);
+        if (values.length < 8 || values.some(Number.isNaN)) continue;
+        output.push(`v ${values[0]} ${values[1]} ${values[2]}`);
+        output.push(`vn ${values[3]} ${values[4]} ${values[5]}`);
+        output.push(`vt ${values[6]} ${values[7]}`);
+        vertices++;
+      } else if (trimmed.startsWith('IDX10 ')) {
+        const indices = trimmed.split(/\s+/).slice(1).map(Number);
+        if (indices.length !== 10 || indices.some(Number.isNaN)) continue;
+        for (let i = 0; i < 8; i++) {
+          const tri = i % 2 ? [indices[i], indices[i + 2], indices[i + 1]] : [indices[i], indices[i + 1], indices[i + 2]];
+          output.push(`f ${tri.map(index => `${vertexOffset + index + 1}/${vertexOffset + index + 1}/${vertexOffset + index + 1}`).join(' ')}`);
+          faces++;
+        }
+      } else if (trimmed.startsWith('POINT_COUNTS ')) {
+        vertexOffset += vertices;
+        vertices = 0;
+      }
+    }
+    if (!faces) throw new Error('737 cockpit contained no convertible geometry');
+    const blobUrl = URL.createObjectURL(new Blob([output.join('\n')], { type: 'text/plain' }));
+    let result;
+    try {
+      result = await BABYLON.SceneLoader.ImportMeshAsync('', '', blobUrl, scene, null, '.obj');
+    } finally {
+      URL.revokeObjectURL(blobUrl);
+    }
+    const node = new BABYLON.TransformNode('b737Cockpit', scene);
+    result.meshes.forEach(mesh => {
+      if (mesh.getTotalVertices() > 0 && !mesh.parent) mesh.parent = node;
+    });
+    const cockpitMat = mat('#1f2937', 0.35);
+    const panelMat = mat('#111827', 0.2);
+    const instrumentMat = emissiveMat('#38bdf8');
+    const warmInstrumentMat = emissiveMat('#facc15');
+    const glassMat = mat('#0c4a6e', 0.95);
+    glassMat.alpha = 0.28;
+    glassMat.backFaceCulling = false;
+    result.meshes.forEach(mesh => {
+      if (mesh.getTotalVertices() > 0) mesh.material = cockpitMat;
+    });
+    vpart('instrumentPanel', 4.6, 0.55, 0.28, 0, 2.45, 3.15, panelMat, node);
+    for (const x of [-1.55, -0.75, 0.75, 1.55]) {
+      vpart('instrument', 0.55, 0.34, 0.06, x, 2.48, 3.32, instrumentMat, node);
+    }
+    for (const x of [-1.15, 1.15]) {
+      vpart('warning', 0.26, 0.16, 0.06, x, 2.72, 3.32, warmInstrumentMat, node);
+    }
+    vpart('windshield', 4.8, 1.15, 0.12, 0, 3.15, 3.45, glassMat, node);
+    vpart('pedestal', 1.1, 0.75, 2.0, 0, 1.7, 2.35, panelMat, node);
+    node.scaling.setAll(2.2);
+    node.position.set(0, 2.2, 10.5);
+    return node;
   }
 
   async function addUrbanModel() {
@@ -751,21 +835,30 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     }
     if (key === carKey && carVisual) return;
     if (carVisual) { carVisual.dispose(false, false); carVisual = null; }
+    if (cockpitVisual) { cockpitVisual.dispose(false, false); cockpitVisual = null; }
     gearMeshes = [];
     if (key.startsWith('obj:')) {
       try {
         carVisual = preset
-          ? (await importOBJ(preset.url, preset.targetLen, false, preset.rotationY)).node
+          ? (await importOBJ(preset.url, preset.targetLen, false, preset.rotationY, preset)).node
           : (await importOBJ(game.carSource, 4.4, game.flip)).node;
       } catch (e) {
         hudStatus('Could not load the OBJ model (' + e.message + '). Using the built-in car.');
         carVisual = buildVehicleModel('car');
         key = 'car';
       }
+      if (game.carChoice === 'plane' && carVisual && key !== 'car') {
+        try {
+          cockpitVisual = await importB737Cockpit();
+        } catch (e) {
+          hudStatus('737 exterior loaded, but its cockpit could not be loaded (' + e.message + ').');
+        }
+      }
     } else {
       carVisual = buildVehicleModel(key);
     }
     carVisual.parent = carRoot;
+    if (cockpitVisual) cockpitVisual.parent = carRoot;
     carKey = key;
   }
 
@@ -2033,12 +2126,12 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         game.carChoice = 'car';
         syncCarButtons();
       }
-      if (game.mode === 'race' && (game.carChoice === 'plane' || game.carChoice === 'saab340' || game.carChoice === 'heli')) {
+      if (game.mode === 'race' && (game.carChoice === 'plane' || game.carChoice === 'heli')) {
         setMsg('Planes and helicopters fly in open world only. Using a car for the race.');
         game.carChoice = 'car';
         syncCarButtons();
       }
-      if ((game.mode === 'walk' || game.mode === 'firstperson') && (game.carChoice === 'plane' || game.carChoice === 'saab340' || game.carChoice === 'heli' || game.carChoice === 'boat')) {
+      if ((game.mode === 'walk' || game.mode === 'firstperson') && (game.carChoice === 'plane' || game.carChoice === 'heli' || game.carChoice === 'boat')) {
         setMsg('Walk mode uses a road vehicle. Using a car.');
         game.carChoice = 'car';
         syncCarButtons();
@@ -2097,7 +2190,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         } else {
           buildCity(game.world, null, 4000);
         }
-        if (game.carChoice === 'plane' || game.carChoice === 'saab340' || game.carChoice === 'heli') spawn = [-240, RUNWAY_Z, Math.PI / 2];
+        if (game.carChoice === 'plane' || game.carChoice === 'heli') spawn = [-240, RUNWAY_Z, Math.PI / 2];
         if (game.carChoice === 'boat') spawn = [0, 0, 0];
         worldSpawn = [spawn[0], spawn[1]];
         resetRace();
