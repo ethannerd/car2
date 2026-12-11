@@ -53,6 +53,12 @@ input[type=text]{width:100%;background:#080f1e;border:1px solid #334155;color:va
 input[type=file]{width:100%;margin-top:10px;padding:9px;border:1px dashed #475569;border-radius:10px;background:#080f1e;font:inherit;color:#cbd5e1}
 label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:#dbeafe}
 #objBox{margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(8,15,30,.48)}
+.model-preview{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(8,15,30,.48)}
+.model-preview .opts{margin-bottom:10px}
+.model-preview iframe{display:block;width:100%;height:320px;border:0;border-radius:10px;background:#020617}
+.model-preview .preview-caption{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:10px}
+.model-preview .preview-caption a{color:#7dd3fc;text-decoration:none}
+.model-preview .preview-caption a:hover{text-decoration:underline}
 #msg{font-size:13px;color:#fbbf24;min-height:18px;margin-top:12px;text-align:center}
 #resume{display:none;background:linear-gradient(135deg,#334155,#1e293b);border-color:#64748b}
 @media(max-width:720px){
@@ -152,15 +158,29 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         <button data-v="ambulance">Ambulance</button>
         <button data-v="firetruck">Fire truck</button>
         <button data-v="moto">Motorbike</button>
-        <button data-v="plane">Boeing 737</button>
-        <button data-v="heli">Helicopter</button>
+        <button data-v="plane">Saab 340</button>
+        <button data-v="heli">Sikorsky UH-60M</button>
         <button data-v="boat">Boat</button>
         <button data-v="realcar">OBJ SUV</button>
         <button data-v="objbus">OBJ bus</button>
         <button data-v="objtrain">OBJ train</button>
         <button data-v="obj">OBJ model</button>
       </div>
-      <p class="dim small" id="planeNote">Boeing 737: W/S throttle, Up/Down pitch, A/D ailerons, Q/E rudder, F flaps, G landing gear, B spoilers. Helicopter: W/S climb, Up/Down movement, A/D turn. Boat: sails the river and ponds. C cycles cameras.</p>
+      <p class="dim small" id="planeNote">Saab 340: W/S throttle, Up/Down pitch, A/D ailerons, Q/E rudder, F flaps, G landing gear, B spoilers. Sikorsky UH-60M: W/S climb, Up/Down movement, A/D turn. Boat: sails the river and ponds. C cycles cameras.</p>
+      <div class="model-preview">
+        <h3>Sketchfab model gallery</h3>
+        <div class="opts three" id="modelChoices">
+          <button class="on" data-model="saab">Saab 340</button>
+          <button data-model="audi">2004 Audi S4</button>
+          <button data-model="cabri">Guimbal Cabri G-2</button>
+        </div>
+        <iframe id="modelViewer" title="Saab 340 on Sketchfab" src="https://sketchfab.com/models/03fa59931efc469789bfd811665acbb5/embed?autospin=0.2&amp;autostart=1&amp;ui_controls=1&amp;ui_infos=1&amp;ui_watermark=1" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>
+        <div class="preview-caption dim small">
+          <span id="modelCredit">Saab 340 by Sofyan Kurniawan (CC-BY 4.0)</span>
+          <a id="modelLink" href="https://sketchfab.com/3d-models/saab-340-03fa59931efc469789bfd811665acbb5" target="_blank" rel="noopener noreferrer">View on Sketchfab</a>
+        </div>
+      </div>
+      <p class="dim small">The gallery uses Sketchfab's official embed viewer. The in-game vehicles remain independently playable; the Audi and Cabri downloads require their authors' permissions.</p>
       <div id="objBox" style="display:none">
         <input type="text" id="objUrl" placeholder="https://example.com/vehicle.obj" />
         <input type="file" id="objFile" accept=".obj" />
@@ -190,6 +210,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   const RING_R = HALF + 40;                                    // highway ring road centre line
   const AIR = { x0: -300, x1: 300, z0: -725, z1: -395 };       // airport zone on the north side
   const RUNWAY_Z = -600;
+  const RUNWAY = { x0: -280, x1: 280, z0: RUNWAY_Z - 22, z1: RUNWAY_Z + 22 };
   const $ = id => document.getElementById(id);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const V3 = BABYLON.Vector3;
@@ -456,12 +477,10 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
       r: 2.8
     },
     plane: {
-      url: 'https://raw.githubusercontent.com/Vyrtuoz/Tacview/master/3D%20Models/Data/Meshes/FixedWing.B737-MAX-8.obj',
+      url: 'https://raw.githubusercontent.com/faizaheljoasaariesta/University-Internship-Program/main/dirgantara/website/frontend/public/citilink/scene.gltf',
       targetLen: 38.6,
       cockpit: { forward: 8.5, height: 3.1, side: -0.35 },
-      material: '#cbd5e1',
-      specular: 0.7,
-      overrideMaterial: true,
+      type: 'gltf',
       r: 3.2,
       flight: true
     }
@@ -476,8 +495,8 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     ambulance: { label: 'Ambulance', speed: 0.9, r: 2.2 },
     firetruck: { label: 'Fire truck', speed: 0.7, r: 2.6 },
     moto:      { label: 'Motorbike', speed: 1.2, r: 1.0 },
-    plane:     { label: 'Boeing 737', speed: 1.0, r: 3.2, flight: true },
-    heli:      { label: 'Helicopter', speed: 1.0, r: 2.2, flight: true },
+    plane:     { label: 'Saab 340', speed: 1.0, r: 3.2, flight: true },
+    heli:      { label: 'Sikorsky UH-60M', speed: 1.0, r: 2.2, flight: true },
     boat:      { label: 'Boat', speed: 0.8, r: 2.2 },
     realcar:   { label: 'OBJ SUV', speed: 1.0, r: 1.8 },
     objbus:    { label: 'OBJ bus', speed: 0.6, r: 3 },
@@ -494,7 +513,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   const held = {};
   const KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight']);
   const car = { x: 0, z: 0, h: 0, v: 0, steer: 0, lat: 0 };
-  const plane = { y: 0, vy: 0, pitch: 0, roll: 0, flaps: 0, gear: true, spoil: false };
+  const plane = { y: 0, vy: 0, pitch: 0, roll: 0, flaps: 0, gear: true, spoil: false, grounded: false };
   const player = { mode: 'vehicle', x: 0, z: 0, h: 0, speed: 0, bob: 0 };
   const crash = { damage: 0, cooldown: 0, shake: 0, flash: 0 };
   let CAR_R = 1.7, vehKind = 'car';
@@ -527,8 +546,11 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     const cockpitMeshes = cockpitVisual ? cockpitVisual.getChildMeshes() : [];
     shadowGen.getShadowMap().renderList = casters.concat(carMeshes, cockpitMeshes);
   }
-  function addCollider(x, z, w, d, top = 1e9) {
-    colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top });
+  function addCollider(x, z, w, d, top = 1e9, bottom = 0, kind = 'solid') {
+    colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top, bottom, kind });
+  }
+  function addBuildingCollider(x, z, w, d, top) {
+    addCollider(x, z, w, d, top, 0, 'building');
   }
 
   const PAL_HEX = ['#cfc8b8', '#9aa5b8', '#b98660', '#70809b', '#e2dccd', '#5f6a7d', '#a9b5c7', '#c4a484', '#8e6e5a'];
@@ -736,6 +758,42 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         mesh.material.specularPower = 24;
       }
     });
+    return {
+      node,
+      w: size.x * s,
+      h: size.y * s,
+      d: size.z * s,
+      gearMeshes: meshes.filter(mesh => /landing gear/i.test(mesh.name))
+    };
+  }
+
+  async function importGLTF(url, targetLen, flip, rotationY = 0) {
+    const parsed = new URL(url);
+    const result = await BABYLON.SceneLoader.ImportMeshAsync('', parsed.href.slice(0, parsed.href.lastIndexOf('/') + 1), parsed.href.split('/').pop(), scene);
+    const node = new BABYLON.TransformNode('gltfModel', scene);
+    result.meshes.forEach(mesh => {
+      if (!mesh.parent) mesh.parent = node;
+    });
+    const meshes = result.meshes.filter(mesh => mesh.getTotalVertices() > 0);
+    if (!meshes.length) throw new Error('no geometry in GLTF');
+    let mn = new V3(Infinity, Infinity, Infinity), mx = new V3(-Infinity, -Infinity, -Infinity);
+    meshes.forEach(mesh => {
+      mesh.computeWorldMatrix(true);
+      const bb = mesh.getBoundingInfo().boundingBox;
+      mn = V3.Minimize(mn, bb.minimumWorld);
+      mx = V3.Maximize(mx, bb.maximumWorld);
+      mesh.receiveShadows = true;
+      if (mesh.material) {
+        mesh.material.backFaceCulling = false;
+        mesh.material.specularPower = 24;
+      }
+    });
+    const size = mx.subtract(mn);
+    const s = targetLen / Math.max(size.x, size.z, 1e-4);
+    const c = mn.add(mx).scale(0.5);
+    node.scaling.setAll(s);
+    node.position.set(-c.x * s, -mn.y * s, -c.z * s);
+    node.rotation.y = (flip ? Math.PI : 0) + rotationY;
     return { node, w: size.x * s, h: size.y * s, d: size.z * s };
   }
 
@@ -839,15 +897,21 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     gearMeshes = [];
     if (key.startsWith('obj:')) {
       try {
-        carVisual = preset
-          ? (await importOBJ(preset.url, preset.targetLen, false, preset.rotationY, preset)).node
-          : (await importOBJ(game.carSource, 4.4, game.flip)).node;
+        if (preset && preset.type === 'gltf') {
+          const imported = await importGLTF(preset.url, preset.targetLen, false, preset.rotationY);
+          carVisual = imported.node;
+          gearMeshes = imported.gearMeshes;
+        } else {
+          carVisual = preset
+            ? (await importOBJ(preset.url, preset.targetLen, false, preset.rotationY, preset)).node
+            : (await importOBJ(game.carSource, 4.4, game.flip)).node;
+        }
       } catch (e) {
-        hudStatus('Could not load the OBJ model (' + e.message + '). Using the built-in car.');
+        hudStatus('Could not load the colored model (' + e.message + '). Using the built-in car.');
         carVisual = buildVehicleModel('car');
         key = 'car';
       }
-      if (game.carChoice === 'plane' && carVisual && key !== 'car') {
+      if (game.carChoice === 'plane' && carVisual && key !== 'car' && (!preset || preset.type !== 'gltf')) {
         try {
           cockpitVisual = await importB737Cockpit();
         } catch (e) {
@@ -922,13 +986,13 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     r.parent = parent;
     part('chimney', 0.8, 2.6, 0.8, x + sw * 0.25, h + 1.8, z - sd * 0.25, mat('#8a5a4a', 0.1), parent);
     part('door', 1.2, 2.2, 0.1, x, 1.1, z + sd / 2 + 0.05, mat('#3b2a20', 0.1), parent);
-    addCollider(x, z, sw, sd, h + 4);
+    addBuildingCollider(x, z, sw, sd, h + 4);
     if (rnd() < 0.7) {
       const tr = BABYLON.MeshBuilder.CreateSphere('tree', { diameter: 3.2 }, scene);
       tr.position.set(x - sw / 2 - 2.5, 2, z + (rnd() - 0.5) * sd);
       tr.material = mat('#2f6b2f', 0.02);
       tr.parent = parent;
-      addCollider(tr.position.x, tr.position.z, 1.2, 1.2, 4);
+      addBuildingCollider(tr.position.x, tr.position.z, 1.2, 1.2, 4);
     }
   }
   function buildKind(kind, x, z, w, d, rnd, parent) {
@@ -940,28 +1004,28 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         box('tower', w, h, d, x, h / 2, z, facadeMat('#8ca3bb', w, h), parent);
         box('crown', w * 0.6, 6, d * 0.6, x, h + 3, z, mat('#8ca3bb', 0.6), parent);
         part('mast', 0.3, 14, 0.3, x, h + 13, z, mat('#dddddd'), parent);
-        addCollider(x, z, w, d, h);
+        addBuildingCollider(x, z, w, d, h);
         break;
       }
       case 'office': {
         const h = 26 + rnd() * 30;
         box('office', w, h, d, x, h / 2, z, facadeMat('#6f8aa6', w, h), parent);
         part('officeTop', w + 0.6, 0.8, d + 0.6, x, h + 0.4, z, roof, parent);
-        addCollider(x, z, w, d, h);
+        addBuildingCollider(x, z, w, d, h);
         break;
       }
       case 'apartment': {
         const h = 18 + rnd() * 30;
         box('apt', w, h, d, x, h / 2, z, facadeMat(hex, w, h), parent);
         part('parapet', w + 0.4, 1, d + 0.4, x, h + 0.5, z, roof, parent);
-        addCollider(x, z, w, d, h);
+        addBuildingCollider(x, z, w, d, h);
         break;
       }
       case 'shop': {
         const h = 7 + rnd() * 6;
         box('shop', w, h, d, x, h / 2, z, facadeMat(hex, w, h), parent);
         part('awning', w + 1, 0.5, 2, x, 3.2, z + d / 2 + 0.8, mat(['#d97706', '#2563eb', '#16a34a'][Math.floor(rnd() * 3)], 0.2), parent);
-        addCollider(x, z, w, d, h);
+        addBuildingCollider(x, z, w, d, h);
         break;
       }
       case 'mall': {
@@ -970,7 +1034,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         part('mallRoof', mw + 1, 0.6, md + 1, x, h + 0.3, z, roof, parent);
         part('canopy', mw * 0.5, 0.4, 4, x, 4.6, z + md / 2 + 2, mat('#f59e0b', 0.2), parent);
         part('mallSign', mw * 0.6, 1.8, 0.3, x, h - 1.2, z + md / 2 + 0.2, emissiveMat('#60a5fa'), parent);
-        addCollider(x, z, mw, md, h);
+        addBuildingCollider(x, z, mw, md, h);
         for (let k = 0; k < 6; k++) {
           parkedCar(x - 12 + k * 4.8, z - 14, 0, parent, rnd);
           parkedCar(x - 12 + k * 4.8, z + 14, 0, parent, rnd);
@@ -982,14 +1046,14 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         box('nave', w, h, nd, x, h / 2, z, facadeMat('#ece8dc', w, h), parent);
         box('steeple', 5, 22, 5, x, h + 11, z - nd * 0.3, white, parent);
         cyl('spire', { diameterTop: 0, diameterBottom: 5 * 1.41, height: 14, tessellation: 4 }, x, h + 29, z - nd * 0.3, roof, parent, Math.PI / 4);
-        addCollider(x, z, w, nd, h + 30);
+        addBuildingCollider(x, z, w, nd, h + 30);
         break;
       }
       case 'warehouse': {
         const h = 9;
         box('wh', w, h, d, x, h / 2, z, facadeMat('#7d8793', w, h), parent);
         part('whRoof', w + 0.6, 0.8, d + 0.6, x, h + 0.4, z, roof, parent);
-        addCollider(x, z, w, d, h);
+        addBuildingCollider(x, z, w, d, h);
         break;
       }
       case 'garage': {
@@ -1003,7 +1067,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         for (let l = 0; l < levels; l++) {
           for (let k = 0; k < 6; k++) parkedCar(x - w / 2 + 3 + k * (w - 6) / 5, z + (l % 2 ? 2.5 : -2.5), 0, parent, rnd);
         }
-        addCollider(x, z, w, d, h);
+        addBuildingCollider(x, z, w, d, h);
         break;
       }
       case 'lot': {
@@ -1026,8 +1090,8 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         part('hL', 0.8, 0.05, 6, x - 2.5, h + 0.23, z, hm, parent);
         part('hR', 0.8, 0.05, 6, x + 2.5, h + 0.23, z, hm, parent);
         part('hM', 5, 0.05, 0.8, x, h + 0.23, z, hm, parent);
-        addCollider(x, z, w, d, h);
-        helipads.push({ x, z, half: 7, top: h + 0.2 });
+        addBuildingCollider(x, z, w, d, h);
+        addHelipad(x, z, h + 0.2, 7, 'H');
         break;
       }
       case 'gas': {
@@ -1042,7 +1106,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
           }
         }
         box('gasShop', 8, 4, 6, x - w / 2 + 6, 2, z - d / 2 + 5, facadeMat('#f3f4f6', 8, 4), parent);
-        addCollider(x - w / 2 + 6, z - d / 2 + 5, 8, 6, 4);
+        addBuildingCollider(x - w / 2 + 6, z - d / 2 + 5, 8, 6, 4);
         part('gasSignPole', 0.3, 6, 0.3, x + w / 2 - 3, 3, z - d / 2 + 2, concrete, parent);
         part('gasSign', 2.6, 2.2, 0.3, x + w / 2 - 3, 6.6, z - d / 2 + 2, emissiveMat('#ef4444'), parent);
         break;
@@ -1052,14 +1116,14 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         box('school', w, h, d, x, h / 2, z, facadeMat('#f4d58d', w, h), parent);
         part('flagPole', 0.2, 10, 0.2, x - w / 2 + 2, 5, z + d / 2 + 2, mat('#dddddd'), parent);
         part('flag', 2, 1.2, 0.05, x - w / 2 + 3.2, 9, z + d / 2 + 2, emissiveMat('#dc2626'), parent);
-        addCollider(x, z, w, d, h);
+        addBuildingCollider(x, z, w, d, h);
         break;
       }
       case 'fire': {
         const h = 8;
         box('fire', w, h, d, x, h / 2, z, facadeMat('#b91c1c', w, h), parent);
         for (let k = 0; k < 2; k++) part('bay', w * 0.35, 3.6, 0.2, x - w / 4 + k * w / 2, 1.8, z + d / 2 + 0.1, mat('#7f1d1d', 0.2), parent);
-        addCollider(x, z, w, d, h);
+        addBuildingCollider(x, z, w, d, h);
         break;
       }
     }
@@ -1201,14 +1265,31 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
 
   function buildAirportZone() {
     const cx = (AIR.x0 + AIR.x1) / 2, cz = (AIR.z0 + AIR.z1) / 2;
-    const apron = mat('#4a4f58', 0.05), asph = mat('#3a3d46', 0.05), white = mat('#f8f8f2', 0.1);
+    const apron = mat('#4a4f58', 0.05), asph = mat('#30343b', 0.05), white = mat('#f8f8f2', 0.1);
+    const yellow = emissiveMat('#facc15'), red = emissiveMat('#ef4444'), green = emissiveMat('#22c55e');
     part('airZone', AIR.x1 - AIR.x0, 0.3, AIR.z1 - AIR.z0, cx, 0.25, cz, apron, world).receiveShadows = true;
-    part('runway', 560, 0.1, 44, 0, 0.42, RUNWAY_Z, asph, world).receiveShadows = true;
-    for (let x = -260; x < 260; x += 40) part('rwDash', 20, 0.02, 1, x, 0.48, RUNWAY_Z, white, world);
-    for (let x = -270; x <= 270; x += 30) {
-      for (const z of [RUNWAY_Z - 23, RUNWAY_Z + 23]) part('rwLight', 1.2, 0.6, 1.2, x, 0.6, z, emissiveMat('#fde68a'), world);
+    part('runway', RUNWAY.x1 - RUNWAY.x0, 0.14, 44, 0, 0.42, RUNWAY_Z, asph, world).receiveShadows = true;
+    for (let x = -250; x <= 250; x += 40) part('rwDash', 22, 0.025, 1.1, x, 0.49, RUNWAY_Z, white, world);
+    for (const x of [-270, 270]) {
+      for (const dx of [-8, 0, 8]) part('rwThreshold', 2.4, 0.03, 34, x + dx, 0.5, RUNWAY_Z, white, world);
+      airportSign(x < 0 ? '18' : '36', x, RUNWAY_Z - 28, Math.PI / 2, 8);
     }
-    part('taxiway', 560, 0.1, 16, 0, 0.42, RUNWAY_Z + 60, asph, world).receiveShadows = true;
+    for (let x = -270; x <= 270; x += 30) {
+      for (const z of [RUNWAY_Z - 23, RUNWAY_Z + 23]) part('rwLight', 1.1, 0.7, 1.1, x, 0.62, z, yellow, world);
+    }
+    for (let x = -360; x < -280; x += 20) {
+      for (const z of [RUNWAY_Z - 23, RUNWAY_Z + 23]) part('approachLight', 1.3, 1.1, 1.3, x, 0.75, z, x > -320 ? green : red, world);
+    }
+    part('taxiway', 560, 0.12, 18, 0, 0.42, RUNWAY_Z + 60, asph, world).receiveShadows = true;
+    for (const x of [-180, 0, 180]) {
+      const taxi = part('taxiConnector', 18, 0.12, 60, x, 0.43, RUNWAY_Z + 30, asph, world);
+      taxi.receiveShadows = true;
+      for (let z = RUNWAY_Z + 30; z < RUNWAY_Z + 56; z += 8) part('taxiDash', 1.2, 0.025, 5, x, 0.49, z, yellow, world);
+    }
+    for (let x = -240; x <= 240; x += 80) {
+      part('apronMark', 55, 0.025, 0.7, x, 0.49, -485, yellow, world);
+      part('apronMark', 0.7, 0.025, 35, x, 0.49, -505, yellow, world);
+    }
     part('terminal', 360, 12, 30, 0, 6.25, -420, facadeMat('#e5e7eb', 360, 12), world);
     part('terminalGlass', 355, 5.5, 0.4, 0, 5.2, -404.7, mat('#93c5fd', 0.9), world);
     part('terminalRoof', 370, 1.2, 40, 0, 12.7, -420, mat('#dbeafe', 0.3), world);
@@ -1235,14 +1316,16 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     part('terminal2', 140, 8, 24, -220, 4.25, -510, facadeMat('#dbeafe', 140, 8), world);
     part('terminal2Glass', 135, 4.2, 0.4, -220, 3.8, -497.7, mat('#93c5fd', 0.9), world);
     airportSign('TERMINAL 2', -220, -496.8, 0, 12);
-    addCollider(-220, -510, 140, 24, 8);
-    addCollider(0, -420, 360, 30, 12);
+    addBuildingCollider(-220, -510, 140, 24, 8);
+    addBuildingCollider(0, -420, 360, 30, 12);
     cyl('tower', { diameter: 6, height: 40, tessellation: 12 }, 240, 20, -430, mat('#d1d5db', 0.2), world);
     cyl('towerCab', { diameter: 12, height: 5, tessellation: 16 }, 240, 42.5, -430, emissiveMat('#7dd3fc'), world);
-    addCollider(240, -430, 6, 6, 45);
+    addBuildingCollider(240, -430, 6, 6, 45);
+    addHelipad(170, -535, 0.3, 13, 'H1');
+    addHelipad(220, -535, 0.3, 13, 'H2');
     for (const hx of [-200, 0, 200]) {
       box('hangar', 80, 14, 50, hx, 7.25, -690, facadeMat('#9ca3af', 80, 14), world);
-      addCollider(hx, -690, 80, 50, 14);
+      addBuildingCollider(hx, -690, 80, 50, 14);
     }
     const savedGear = gearMeshes;
     for (const px of [-120, 80]) {
@@ -1254,6 +1337,21 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   }
   function inAirport(x, z) {
     return x > AIR.x0 - BLOCK / 2 && x < AIR.x1 + BLOCK / 2 && z > AIR.z0 - BLOCK / 2 && z < AIR.z1 + BLOCK / 2;
+  }
+
+  function addHelipad(x, z, top, radius, label) {
+    const pad = mat('#374151', 0.08), line = emissiveMat('#f8fafc');
+    cyl('helipad', { diameter: radius * 2, height: 0.18, tessellation: 48 }, x, top + 0.09, z, pad, world);
+    const ring = BABYLON.MeshBuilder.CreateTorus('helipadRing', { diameter: radius * 1.72, thickness: 0.16, tessellation: 48 }, scene);
+    ring.position.set(x, top + 0.2, z);
+    ring.material = line;
+    ring.parent = world;
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2;
+      part('helipadEdge', 2.4, 0.08, 0.3, x + Math.cos(a) * radius * 0.76, top + 0.22, z + Math.sin(a) * radius * 0.76, line, world).rotation.y = a;
+    }
+    airportSign(label, x, z - radius * 0.65, 0, radius * 0.72);
+    helipads.push({ x, z, half: radius * 0.78, top, radius });
   }
 
   // ---------- procedural city ----------
@@ -1556,7 +1654,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
         extrude('osm_b', pts, h, dblMat(osmColour(t)), world);
         let mnx = Infinity, mxx = -Infinity, mnz = Infinity, mxz = -Infinity;
         pts.forEach(([x, z]) => { mnx = Math.min(mnx, x); mxx = Math.max(mxx, x); mnz = Math.min(mnz, z); mxz = Math.max(mxz, z); });
-        colliders.push({ minX: mnx, maxX: mxx, minZ: mnz, maxZ: mxz, top: h });
+        colliders.push({ minX: mnx, maxX: mxx, minZ: mnz, maxZ: mxz, top: h, bottom: 0, kind: 'building' });
         buildingCount++;
       }
     }
@@ -1719,6 +1817,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   function placeCar(x, z, h) {
     car.x = x; car.z = z; car.h = h; car.v = 0; car.steer = 0; car.lat = 0;
     plane.y = 0; plane.vy = 0; plane.pitch = 0; plane.roll = 0; plane.flaps = 0; plane.gear = true; plane.spoil = false;
+    plane.grounded = false;
     Object.assign(crash, { damage: 0, cooldown: 0, shake: 0, flash: 0, wrecked: false });
   }
   function groundHeight(x, z) {
@@ -1743,26 +1842,51 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     const ri = Math.hypot(car.x / (RX - W / 2 + 2), car.z / (RZ - W / 2 + 2));
     if (ri > 0 && ri < 1) { car.x /= ri; car.z /= ri; car.v *= 0.55; }
   }
-  function collideBoxes(y) {
-    for (const b of colliders) {
-      if (b.top <= y) continue;
-      const px = clamp(car.x, b.minX, b.maxX), pz = clamp(car.z, b.minZ, b.maxZ);
-      const dx = car.x - px, dz = car.z - pz;
-      const d = Math.hypot(dx, dz);
-      if (d < CAR_R) {
-        if (d > 1e-6) {
-          const p = (CAR_R - d) / d;
-          car.x += dx * p; car.z += dz * p;
-        } else {
-          const L = car.x - b.minX, R = b.maxX - car.x, U = car.z - b.minZ, D = b.maxZ - car.z;
-          const m = Math.min(L, R, U, D);
-          if (m === L) car.x = b.minX - CAR_R;
-          else if (m === R) car.x = b.maxX + CAR_R;
-          else if (m === U) car.z = b.minZ - CAR_R;
-          else car.z = b.maxZ + CAR_R;
-        }
-        crashImpact(Math.abs(car.v) * 0.65 + 4, dx / d || 0, dz / d || 0);
+  function segmentRectHit(x0, z0, x1, z1, b, radius) {
+    const minX = b.minX - radius, maxX = b.maxX + radius;
+    const minZ = b.minZ - radius, maxZ = b.maxZ + radius;
+    const dx = x1 - x0, dz = z1 - z0;
+    let enter = 0, exit = 1, nx = 0, nz = 0;
+    for (const [axis, start, delta, lo, hi] of [['x', x0, dx, minX, maxX], ['z', z0, dz, minZ, maxZ]]) {
+      if (Math.abs(delta) < 1e-9) {
+        if (start < lo || start > hi) return null;
+        continue;
       }
+      const t1 = (lo - start) / delta, t2 = (hi - start) / delta;
+      const a = Math.min(t1, t2), c = Math.max(t1, t2);
+      let normal = delta > 0 ? -1 : 1;
+      if (t2 < t1) normal = -normal;
+      if (a > enter) {
+        enter = a;
+        nx = axis === 'x' ? normal : 0;
+        nz = axis === 'z' ? normal : 0;
+      }
+      exit = Math.min(exit, c);
+      if (enter > exit) return null;
+    }
+    if (enter > 1 || exit < 0) return null;
+    if (enter <= 0) {
+      const distances = [x0 - minX, maxX - x0, z0 - minZ, maxZ - z0];
+      const edge = distances.indexOf(Math.min(...distances));
+      nx = edge === 0 ? 1 : edge === 1 ? -1 : 0;
+      nz = edge === 2 ? 1 : edge === 3 ? -1 : 0;
+    }
+    return { t: clamp(enter, 0, 1), nx, nz };
+  }
+
+  function collideBoxes(y, previousX = car.x, previousZ = car.z, dt = 1 / 60) {
+    for (const b of colliders) {
+      if (b.top <= y || b.bottom > y + 0.2) continue;
+      const hit = segmentRectHit(previousX, previousZ, car.x, car.z, b, CAR_R);
+      if (!hit) continue;
+      const dx = car.x - previousX, dz = car.z - previousZ;
+      car.x = previousX + dx * Math.max(0, hit.t - 0.002);
+      car.z = previousZ + dz * Math.max(0, hit.t - 0.002);
+      const speed = Math.hypot(dx, dz) / Math.max(dt, 1e-4);
+      const normal = hit.nx || hit.nz ? [hit.nx, hit.nz] : [Math.sign(car.x - (b.minX + b.maxX) / 2), 0];
+      crashImpact(speed * 0.72 + 4, normal[0], normal[1], b.kind === 'building' ? 2 : 0);
+      previousX = car.x;
+      previousZ = car.z;
     }
   }
   function collidePonds() {
@@ -1796,9 +1920,9 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     }
   }
 
-  function crashImpact(severity, nx, nz) {
+  function crashImpact(severity, nx, nz, vertical = 0) {
     if (crash.cooldown > 0 || crash.wrecked) return;
-    const impact = clamp(severity, 4, 42);
+    const impact = clamp(severity + vertical, 4, 42);
     crash.damage = clamp(crash.damage + impact, 0, 100);
     crash.cooldown = 0.32;
     crash.shake = clamp(impact / 22, 0.12, 1);
@@ -1913,11 +2037,23 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     plane.vy += (col * 9 - plane.vy) * Math.min(1, 2 * dt);
     plane.y += plane.vy * dt;
     let floorY = 0;
-    for (const p of helipads) if (Math.abs(car.x - p.x) < p.half && Math.abs(car.z - p.z) < p.half) floorY = Math.max(floorY, p.top);
+    let landedPad = null;
+    for (const p of helipads) {
+      if (Math.hypot(car.x - p.x, car.z - p.z) < p.half) {
+        if (p.top > floorY) { floorY = p.top; landedPad = p; }
+      }
+    }
     if (plane.y <= floorY) {
+      if (!plane.grounded && plane.vy < -3.5) {
+        crashImpact(Math.abs(plane.vy) * 4 + Math.abs(car.v) * 0.15, 0, 0, 4);
+        hudStatus('Hard helicopter landing');
+      }
       plane.y = floorY;
       plane.vy = Math.max(0, plane.vy);
-      if (floorY > 0 && Math.abs(car.v) < 2) hudStatus('Landed on the helipad');
+      plane.grounded = true;
+      if (landedPad && Math.abs(car.v) < 2 && Math.abs(plane.vy) < 0.4) hudStatus('Stable landing on ' + landedPad.radius + ' m helipad');
+    } else {
+      plane.grounded = false;
     }
     if (plane.y > 500) { plane.y = 500; plane.vy = Math.min(0, plane.vy); }
     car.x += Math.sin(car.h) * car.v * dt;
@@ -1948,14 +2084,35 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     const vyT = car.v * Math.sin(plane.pitch) * 0.9 + lift * 2.5 * Math.cos(plane.pitch) - (plane.spoil ? 0.02 * car.v : 0);
     plane.vy += (vyT - plane.vy) * Math.min(1, 1.5 * dt) - (1 - clamp(lift, 0, 1)) * 1.5 * dt;
     plane.y += plane.vy * dt;
-    if (plane.y <= 0) {
-      if (plane.vy < -1) {
-        if (!plane.gear) { car.v *= 0.6; hudStatus('Belly landing: gear was up'); }
-        else if (plane.vy < -6) { car.v *= 0.8; hudStatus('Hard landing'); }
+    const onRunway = car.x >= RUNWAY.x0 && car.x <= RUNWAY.x1 && car.z >= RUNWAY.z0 && car.z <= RUNWAY.z1;
+    if (plane.y <= 0.12) {
+      if (!plane.grounded && plane.vy < -1) {
+        const severity = Math.abs(plane.vy) * 4 + Math.max(0, car.v - 35) * 0.15;
+        if (!plane.gear) {
+          car.v *= 0.6;
+          crashImpact(severity + 10, 0, 0, 8);
+          hudStatus('Belly landing: gear was up');
+        } else if (plane.vy < -5) {
+          car.v *= 0.8;
+          crashImpact(severity, 0, 0, 6);
+          hudStatus('Hard landing - reduce descent rate');
+        } else {
+          crashImpact(Math.abs(plane.vy) * 1.5, 0, 0, 1);
+          hudStatus(onRunway ? 'Touchdown · maintain centerline' : 'Off-runway touchdown');
+        }
       }
       plane.y = 0;
-      if (plane.vy < 0) plane.vy = 0;
-      if (plane.spoil) car.v *= 0.97;
+      plane.vy = Math.max(0, plane.vy);
+      plane.grounded = true;
+      if (onRunway) {
+        if (plane.spoil) car.v *= Math.exp(-1.6 * dt);
+        if (plane.gear) car.v *= Math.exp(-0.08 * dt);
+      } else {
+        car.v *= Math.exp(-1.1 * dt);
+      }
+      plane.pitch = Math.min(plane.pitch, 0.12);
+    } else {
+      plane.grounded = false;
     }
     if (plane.y > 400) { plane.y = 400; plane.vy = Math.min(0, plane.vy); }
     const hs = car.v * Math.cos(plane.pitch);
@@ -1964,18 +2121,19 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   }
 
   function updateCar(dt) {
+    const previousX = car.x, previousZ = car.z;
     if (vehKind === 'heli') {
       updateHeli(dt);
       car.x = clamp(car.x, -worldHalf, worldHalf);
       car.z = clamp(car.z, -worldHalf, worldHalf);
-      collideBoxes(plane.y);
+      collideBoxes(plane.y, previousX, previousZ, dt);
       return;
     }
     if (isPlaneVehicle()) {
       updatePlane(dt);
       car.x = clamp(car.x, -worldHalf, worldHalf);
       car.z = clamp(car.z, -worldHalf, worldHalf);
-      collideBoxes(plane.y);
+      collideBoxes(plane.y, previousX, previousZ, dt);
       return;
     }
     const px0 = car.x, pz0 = car.z;
@@ -1986,7 +2144,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
       car.x = clamp(car.x, -worldHalf, worldHalf);
       car.z = clamp(car.z, -worldHalf, worldHalf);
     }
-    if (vehKind !== 'boat') collideBoxes(groundHeight(car.x, car.z));
+    if (vehKind !== 'boat') collideBoxes(groundHeight(car.x, car.z), previousX, previousZ, dt);
     collidePonds();
     updateParking(dt);
   }
@@ -2073,9 +2231,9 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
   function updateHUD(now) {
     $('spd').textContent = Math.round(Math.abs(player.mode === 'walk' ? player.speed : car.v) * 3.6);
     if (isPlaneVehicle()) {
-      $('alt').textContent = 'Altitude ' + Math.round(plane.y) + ' m · pitch ' + Math.round(plane.pitch * 57.3) + '° · flaps ' + plane.flaps + ' · gear ' + (plane.gear ? 'down' : 'up') + ' · spoilers ' + (plane.spoil ? 'out' : 'in');
+      $('alt').textContent = 'Altitude ' + Math.round(plane.y) + ' m · ' + (plane.grounded ? 'on ground' : 'airborne') + ' · pitch ' + Math.round(plane.pitch * 57.3) + '° · flaps ' + plane.flaps + ' · gear ' + (plane.gear ? 'down' : 'up') + ' · spoilers ' + (plane.spoil ? 'out' : 'in');
     } else if (vehKind === 'heli') {
-      $('alt').textContent = 'Altitude ' + Math.round(plane.y) + ' m';
+      $('alt').textContent = 'Altitude ' + Math.round(plane.y) + ' m · ' + (plane.grounded ? 'on ground' : 'airborne');
     } else {
       $('alt').textContent = '';
     }
@@ -2275,6 +2433,35 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
     $('mapBox').style.display = game.mode === 'race' ? 'none' : 'block';
     $('objBox').style.display = game.carChoice === 'obj' ? 'block' : 'none';
   }
+  const SKETCHFAB_MODELS = {
+    saab: {
+      uid: '03fa59931efc469789bfd811665acbb5',
+      title: 'Saab 340',
+      credit: 'Saab 340 by Sofyan Kurniawan (CC-BY 4.0)',
+      url: 'https://sketchfab.com/3d-models/saab-340-03fa59931efc469789bfd811665acbb5'
+    },
+    audi: {
+      uid: '8c8816977afe4a968d164169badb1d5b',
+      title: '2004 Audi S4',
+      credit: '2004 Audi S4 by OUTPISTON (CC-BY-NC-SA 4.0)',
+      url: 'https://sketchfab.com/3d-models/2004-audi-s4-8c8816977afe4a968d164169badb1d5b'
+    },
+    cabri: {
+      uid: 'aaa0f861e8784f449ccc47ed0864b3b4',
+      title: 'Guimbal Cabri G-2',
+      credit: 'Guimbal Cabri G-2(D-HDMB) German Helicopter by League Studio',
+      url: 'https://sketchfab.com/3d-models/guimbal-cabri-g-2d-hdmb-german-helicopter-aaa0f861e8784f449ccc47ed0864b3b4'
+    }
+  };
+  function selectSketchfabModel(key) {
+    const model = SKETCHFAB_MODELS[key];
+    if (!model) return;
+    $('modelChoices').querySelectorAll('button').forEach(button => button.classList.toggle('on', button.dataset.model === key));
+    $('modelViewer').src = `https://sketchfab.com/models/${model.uid}/embed?autospin=0.2&autostart=1&ui_controls=1&ui_infos=1&ui_watermark=1`;
+    $('modelViewer').title = `${model.title} on Sketchfab`;
+    $('modelCredit').textContent = model.credit;
+    $('modelLink').href = model.url;
+  }
   async function dropProp() {
     if (!game.running) { hudStatus('Start a game first.'); return; }
     if (!game.carSource) { hudStatus('Choose an OBJ file or URL in the menu first.'); return; }
@@ -2309,6 +2496,10 @@ label.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px
       }
       refreshMenu();
     });
+  });
+  $('modelChoices').addEventListener('click', e => {
+    const button = e.target.closest('button[data-model]');
+    if (button) selectSketchfabModel(button.dataset.model);
   });
   $('objUrl').addEventListener('change', e => {
     const v = e.target.value.trim();
